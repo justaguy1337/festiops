@@ -1,0 +1,479 @@
+{
+  "provider": "local deterministic",
+  "timing_scope": "One engine run per strategy, excluding fixture setup",
+  "results": [
+    {
+      "scenario": "stock_shortfall",
+      "title": "Mug stock drops from 20 to 15",
+      "equivalent": true,
+      "impact": {
+        "expected_tasks": [
+          "allocation",
+          "budget",
+          "fulfilment"
+        ],
+        "recall": 1.0,
+        "unnecessary_executions": []
+      },
+      "selective": {
+        "published": true,
+        "elapsed_ms": 6.558,
+        "executed": 3,
+        "preserved": 2,
+        "revalidated": 0,
+        "executed_tasks": [
+          "allocation",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [
+          "venue",
+          "schedule"
+        ],
+        "revalidated_tasks": []
+      },
+      "full_recompute": {
+        "published": true,
+        "elapsed_ms": 6.408,
+        "executed": 5,
+        "preserved": 0,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [],
+        "revalidated_tasks": []
+      }
+    },
+    {
+      "scenario": "venue_cancellation",
+      "title": "Venue cancellation",
+      "equivalent": true,
+      "impact": {
+        "expected_tasks": [
+          "budget",
+          "schedule",
+          "venue"
+        ],
+        "recall": 1.0,
+        "unnecessary_executions": []
+      },
+      "selective": {
+        "published": true,
+        "elapsed_ms": 1.598,
+        "executed": 3,
+        "preserved": 2,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "schedule",
+          "budget"
+        ],
+        "preserved_tasks": [
+          "allocation",
+          "fulfilment"
+        ],
+        "revalidated_tasks": []
+      },
+      "full_recompute": {
+        "published": true,
+        "elapsed_ms": 4.935,
+        "executed": 5,
+        "preserved": 0,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [],
+        "revalidated_tasks": []
+      }
+    },
+    {
+      "scenario": "volunteer_cancellation",
+      "title": "Volunteer cancellation",
+      "equivalent": true,
+      "impact": {
+        "expected_tasks": [
+          "allocation",
+          "budget",
+          "fulfilment",
+          "schedule"
+        ],
+        "recall": 1.0,
+        "unnecessary_executions": []
+      },
+      "selective": {
+        "published": true,
+        "elapsed_ms": 5.674,
+        "executed": 4,
+        "preserved": 1,
+        "revalidated": 0,
+        "executed_tasks": [
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [
+          "venue"
+        ],
+        "revalidated_tasks": []
+      },
+      "full_recompute": {
+        "published": true,
+        "elapsed_ms": 17.784,
+        "executed": 5,
+        "preserved": 0,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [],
+        "revalidated_tasks": []
+      }
+    },
+    {
+      "scenario": "caterer_unavailable",
+      "title": "Caterer unavailable",
+      "equivalent": true,
+      "impact": {
+        "expected_tasks": [
+          "budget",
+          "schedule"
+        ],
+        "recall": 1.0,
+        "unnecessary_executions": []
+      },
+      "selective": {
+        "published": true,
+        "elapsed_ms": 1.514,
+        "executed": 2,
+        "preserved": 3,
+        "revalidated": 0,
+        "executed_tasks": [
+          "schedule",
+          "budget"
+        ],
+        "preserved_tasks": [
+          "venue",
+          "allocation",
+          "fulfilment"
+        ],
+        "revalidated_tasks": []
+      },
+      "full_recompute": {
+        "published": true,
+        "elapsed_ms": 5.057,
+        "executed": 5,
+        "preserved": 0,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [],
+        "revalidated_tasks": []
+      }
+    },
+    {
+      "scenario": "projector_unavailable",
+      "title": "Check-in projector unavailable",
+      "equivalent": true,
+      "impact": {
+        "expected_tasks": [
+          "budget",
+          "schedule"
+        ],
+        "recall": 1.0,
+        "unnecessary_executions": []
+      },
+      "selective": {
+        "published": true,
+        "elapsed_ms": 1.476,
+        "executed": 2,
+        "preserved": 3,
+        "revalidated": 0,
+        "executed_tasks": [
+          "schedule",
+          "budget"
+        ],
+        "preserved_tasks": [
+          "venue",
+          "allocation",
+          "fulfilment"
+        ],
+        "revalidated_tasks": []
+      },
+      "full_recompute": {
+        "published": true,
+        "elapsed_ms": 5.085,
+        "executed": 5,
+        "preserved": 0,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [],
+        "revalidated_tasks": []
+      }
+    },
+    {
+      "scenario": "compatible_alternative",
+      "title": "Recipient needs a substitute",
+      "equivalent": true,
+      "impact": null,
+      "selective": {
+        "published": true,
+        "elapsed_ms": 6.028,
+        "executed": 4,
+        "preserved": 1,
+        "revalidated": 0,
+        "executed_tasks": [
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [
+          "venue"
+        ],
+        "revalidated_tasks": []
+      },
+      "full_recompute": {
+        "published": true,
+        "elapsed_ms": 4.976,
+        "executed": 5,
+        "preserved": 0,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [],
+        "revalidated_tasks": []
+      }
+    },
+    {
+      "scenario": "infeasible_matching",
+      "title": "No compatible gift for a recipient",
+      "equivalent": true,
+      "impact": null,
+      "selective": {
+        "published": false,
+        "elapsed_ms": 3.254,
+        "failure_reason": "No compatible assignment covers all recipients. Check stock, recipient exclusions and price limits.",
+        "prior_plan_preserved": true
+      },
+      "full_recompute": {
+        "published": false,
+        "elapsed_ms": 2.786,
+        "failure_reason": "No compatible assignment covers all recipients. Check stock, recipient exclusions and price limits.",
+        "prior_plan_preserved": false
+      }
+    },
+    {
+      "scenario": "no_venue_fits",
+      "title": "No venue fits",
+      "equivalent": true,
+      "impact": null,
+      "selective": {
+        "published": false,
+        "elapsed_ms": 0.849,
+        "failure_reason": "No available venue can fit 120 attendees. Seminar room seats 90.",
+        "prior_plan_preserved": true
+      },
+      "full_recompute": {
+        "published": false,
+        "elapsed_ms": 0.472,
+        "failure_reason": "No available venue can fit 120 attendees. Seminar room seats 90.",
+        "prior_plan_preserved": false
+      }
+    },
+    {
+      "scenario": "overlapping_equipment_conflict",
+      "title": "Overlapping equipment conflict",
+      "equivalent": true,
+      "impact": null,
+      "selective": {
+        "published": false,
+        "elapsed_ms": 1.296,
+        "failure_reason": "Equipment conflict: available resources cannot cover overlapping slots. Check-in display (17:45–18:15), Stage presentation (18:00–18:45).",
+        "prior_plan_preserved": true
+      },
+      "full_recompute": {
+        "published": false,
+        "elapsed_ms": 3.386,
+        "failure_reason": "Equipment conflict: available resources cannot cover overlapping slots. Check-in display (17:45–18:15), Stage presentation (18:00–18:45).",
+        "prior_plan_preserved": false
+      }
+    },
+    {
+      "scenario": "harmless_stock_increase",
+      "title": "Mug stock increases to 25",
+      "equivalent": true,
+      "impact": null,
+      "selective": {
+        "published": true,
+        "elapsed_ms": 0.95,
+        "executed": 0,
+        "preserved": 5,
+        "revalidated": 1,
+        "executed_tasks": [],
+        "preserved_tasks": [
+          "venue",
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "revalidated_tasks": [
+          "allocation"
+        ]
+      },
+      "full_recompute": {
+        "published": true,
+        "elapsed_ms": 5.276,
+        "executed": 5,
+        "preserved": 0,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [],
+        "revalidated_tasks": []
+      }
+    },
+    {
+      "scenario": "unrelated_evidence",
+      "title": "Unrelated evidence",
+      "equivalent": true,
+      "impact": null,
+      "selective": {
+        "published": true,
+        "elapsed_ms": 0.635,
+        "executed": 0,
+        "preserved": 5,
+        "revalidated": 0,
+        "executed_tasks": [],
+        "preserved_tasks": [
+          "venue",
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "revalidated_tasks": []
+      },
+      "full_recompute": {
+        "published": true,
+        "elapsed_ms": 6.033,
+        "executed": 5,
+        "preserved": 0,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [],
+        "revalidated_tasks": []
+      }
+    },
+    {
+      "scenario": "insufficient_inventory",
+      "title": "Insufficient inventory",
+      "equivalent": true,
+      "impact": null,
+      "selective": {
+        "published": false,
+        "elapsed_ms": 3.664,
+        "failure_reason": "No compatible assignment covers all recipients. Check stock, recipient exclusions and price limits.",
+        "prior_plan_preserved": true
+      },
+      "full_recompute": {
+        "published": false,
+        "elapsed_ms": 3.436,
+        "failure_reason": "No compatible assignment covers all recipients. Check stock, recipient exclusions and price limits.",
+        "prior_plan_preserved": false
+      }
+    },
+    {
+      "scenario": "impossible_budget",
+      "title": "Impossible budget",
+      "equivalent": true,
+      "impact": null,
+      "selective": {
+        "published": false,
+        "elapsed_ms": 0.906,
+        "failure_reason": "Event exceeds budget by INR 3000",
+        "prior_plan_preserved": true
+      },
+      "full_recompute": {
+        "published": false,
+        "elapsed_ms": 6.052,
+        "failure_reason": "Event exceeds budget by INR 3000",
+        "prior_plan_preserved": false
+      }
+    },
+    {
+      "scenario": "missed_pickup_deadline",
+      "title": "Missed gift pickup deadline",
+      "equivalent": true,
+      "impact": null,
+      "selective": {
+        "published": false,
+        "elapsed_ms": 1.712,
+        "failure_reason": "No compatible assignment covers all recipients by the pickup deadline. Check stock, recipient exclusions and price limits.",
+        "prior_plan_preserved": true
+      },
+      "full_recompute": {
+        "published": false,
+        "elapsed_ms": 1.158,
+        "failure_reason": "No compatible assignment covers all recipients by the pickup deadline. Check stock, recipient exclusions and price limits.",
+        "prior_plan_preserved": false
+      }
+    }
+  ],
+  "publication_checks": [
+    {
+      "scenario": "shared_booking_race",
+      "title": "Overlapping shared booking",
+      "passed": true,
+      "detail": "A resource was booked by another event during this run. Retry with current availability."
+    },
+    {
+      "scenario": "cancelled_worker",
+      "title": "Cancelled worker publication",
+      "passed": true,
+      "detail": "Cancelled worker could not publish."
+    }
+  ]
+}

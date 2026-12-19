@@ -1,0 +1,133 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: FestiOps DynamoDB and stream worker
+
+Parameters:
+  BedrockModelId:
+    Type: String
+    Default: ''
+    Description: Leave empty for deterministic execution or set a Bedrock model ID or inference profile ID.
+  BedrockModelResources:
+    Type: CommaDelimitedList
+    Default: 'arn:aws:bedrock:us-east-1::foundation-model/disabled-unconfigured'
+    Description: Model and inference profile ARNs required by the configured Bedrock model.
+
+Rules:
+  BedrockPolicyScope:
+    RuleCondition: !Not [!Equals [!Ref BedrockModelId, '']]
+    Assertions:
+      - Assert: !Not [!Contains [!Ref BedrockModelResources, 'arn:aws:bedrock:us-east-1::foundation-model/disabled-unconfigured']]
+        AssertDescription: Supply the model and inference profile resource ARNs when enabling Bedrock.
+
+Conditions:
+  UseBedrock: !Not [!Equals [!Ref BedrockModelId, '']]
+
+Resources:
+  StateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      StreamSpecification:
+        StreamViewType: NEW_IMAGE
+      SSESpecification:
+        SSEEnabled: true
+
+  DiscardedRecords:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+
+  PlanWorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+      Policies:
+        - PolicyName: ProcessPlanJobs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:ConditionCheckItem]
+              Resource: !GetAtt StateTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:DescribeStream, dynamodb:GetRecords, dynamodb:GetShardIterator]
+              Resource: !GetAtt StateTable.StreamArn
+            - Effect: Allow
+              Action: dynamodb:ListStreams
+              Resource: '*'
+            - Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt DiscardedRecords.Arn
+            - !If
+              - UseBedrock
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Ref BedrockModelResources
+              - !Ref AWS::NoValue
+            - !If
+              - UseBedrock
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/amazon.titan-embed-text-v2:0'
+                  - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:project/default'
+              - !Ref AWS::NoValue
+
+  PlanWorker:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      CodeUri: ../
+      Handler: festiops.lambda_worker.handler
+      Role: !GetAtt PlanWorkerRole.Arn
+      Runtime: python3.12
+      Architectures: [x86_64]
+      Timeout: 300
+      MemorySize: 512
+      Environment:
+        Variables:
+          FESTIOPS_TABLE: !Ref StateTable
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+      Events:
+        PendingJob:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt StateTable.StreamArn
+            StartingPosition: TRIM_HORIZON
+            BatchSize: 1
+            MaximumRecordAgeInSeconds: 3600
+            FunctionResponseTypes: [ReportBatchItemFailures]
+            DestinationConfig:
+              OnFailure:
+                Destination: !GetAtt DiscardedRecords.Arn
+            FilterCriteria:
+              Filters:
+                - Pattern: '{"dynamodb":{"NewImage":{"kind":{"S":["JOB"]},"status":{"S":["pending"]}}}}'
+
+Outputs:
+  TableName:
+    Value: !Ref StateTable
+  WorkerName:
+    Value: !Ref PlanWorker
+  DiscardedRecordsUrl:
+    Value: !Ref DiscardedRecords

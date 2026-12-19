@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./fonts/jost-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./fonts/jost-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("./fonts/jetbrains-mono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("./fonts/jetbrains-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  --font-sans: "Jost", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-coal: #24231f;
+  --color-coal-2: #2b2a25;
+  --color-rule: #3b3a34;
+  --color-wire: #76736a;
+  --color-ivory: #efe9db;
+  --color-stone: #c9c3b3;
+  --color-dim: #b7b3a6;
+  --color-forest: #4e9369;
+  --color-leaf: #8fcca3;
+  --color-ember: #c96a37;
+  --color-flame: #e69062;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html { scroll-behavior: smooth; scroll-padding-top: 5.5rem; background: var(--color-coal); }
+  body {
+    @apply bg-coal text-ivory font-sans antialiased;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    font-variant-numeric: tabular-nums;
+    background-image:
+      linear-gradient(var(--color-coal-2) 1px, transparent 1px),
+      linear-gradient(90deg, var(--color-coal-2) 1px, transparent 1px);
+    background-size: 48px 48px;
+    background-position: -1px -1px;
+  }
+  ::selection { background: var(--color-forest); color: var(--color-ivory); }
+  :focus-visible { outline: 2px solid var(--color-flame); outline-offset: 3px; }
+  a { text-underline-offset: 4px; }
+  html { scrollbar-color: var(--color-wire) var(--color-coal); }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+/* Labels sit at 12-13px, where wide tracking slows reading; headings keep the display value. */
+@utility caps { text-transform: uppercase; letter-spacing: 0.08em; }
+@utility caps-head { text-transform: uppercase; letter-spacing: 0.14em; }
+@utility btn {
+  display: inline-flex; align-items: center; gap: 0.75rem; min-height: 2.75rem;
+  border: 1px solid; padding: 0.75rem 1.25rem; font-size: 0.875rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.14em; cursor: pointer;
+  transition: color 200ms, background-color 200ms, border-color 200ms;
+  /* A disabled button must not look pressable, solid or line. */
+  &:disabled { cursor: not-allowed; border-color: var(--color-rule); background: transparent; color: var(--color-dim); }
+}
+@utility btn-solid {
+  @apply btn border-ivory bg-ivory text-coal hover:border-stone hover:bg-stone;
+}
+@utility btn-line {
+  @apply btn border-wire bg-transparent text-ivory hover:border-ivory;
+}
+@utility field {
+  @apply min-h-11 w-full rounded-none border border-wire bg-coal px-3 py-2 text-ivory focus:border-ivory placeholder:text-dim disabled:cursor-not-allowed disabled:bg-coal-2 disabled:text-stone;
+}
+@utility tab {
+  @apply inline-flex min-h-11 items-center border border-wire bg-transparent px-4 text-[13px] font-semibold text-ivory hover:border-ivory aria-[current=page]:border-ivory aria-[current=page]:bg-ivory aria-[current=page]:text-coal;
+  text-transform: uppercase; letter-spacing: 0.14em; cursor: pointer;
+}
+
+/* Graph workspace. @xyflow/react ships unlayered CSS, so these rules stay unlayered to override it. */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-background-pattern-color: var(--color-rule);
+  --xy-node-background-color: var(--color-coal);
+  --xy-node-color: var(--color-ivory);
+  --xy-node-border: 1px solid var(--color-wire);
+  --xy-node-border-radius: 0;
+  --xy-node-boxshadow-hover: none;
+  --xy-node-boxshadow-selected: 0 0 0 2px var(--color-ivory);
+  --xy-edge-stroke: var(--color-wire);
+  --xy-edge-stroke-selected: var(--color-ivory);
+  --xy-edge-label-background-color: var(--color-coal);
+  --xy-edge-label-color: var(--color-stone);
+  --xy-handle-background-color: var(--color-wire);
+  --xy-handle-border-color: var(--color-coal);
+  --xy-controls-button-background-color: var(--color-coal);
+  --xy-controls-button-background-color-hover: var(--color-coal-2);
+  --xy-controls-button-color: var(--color-ivory);
+  --xy-controls-button-color-hover: var(--color-ivory);
+  --xy-controls-button-border-color: var(--color-wire);
+  --xy-controls-box-shadow: none;
+  --xy-attribution-background-color: transparent;
+  font-family: var(--font-sans);
+}
+.react-flow .react-flow__node { font-size: 14px; }
+.react-flow .react-flow__node.font-mono { font-size: 12px; }
+.react-flow__node.state-valid { border-color: var(--color-forest); color: var(--color-leaf); }
+.react-flow__node.state-review { border: 2px dashed var(--color-ivory); }
+/* Ember's legible tone carries the fill so coal text keeps 4.5:1. */
+.react-flow__node.state-failed { border-color: var(--color-ember); background: var(--color-flame); color: var(--color-coal); }
+.react-flow__node.state-failed::before { content: "× " / ""; }
+.react-flow__node.state-executing { border-color: var(--color-ivory); animation: node-pulse 1.4s ease-in-out infinite; }
+.react-flow__node.state-domain { border-color: var(--color-stone); }
+.react-flow__node.state-superseded { color: var(--color-dim); }
+.react-flow__node[data-affected="true"] { outline: 3px solid var(--color-leaf); outline-offset: 2px; }
+@keyframes node-pulse { 50% { box-shadow: 0 0 0 4px var(--color-ivory); } }
+@media (prefers-reduced-motion: reduce) {
+  /* A border, not outline or box-shadow, so the affected outline and the selected ring both survive. */
+  .react-flow__node.state-executing { animation: none; border: 3px double var(--color-ivory); }
+}

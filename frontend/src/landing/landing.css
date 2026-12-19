@@ -1,0 +1,6 @@
+
+/* Current travelling along a wire: dash offset animates from the source end. */
+.wire { transition: stroke 400ms var(--ease-out-expo), opacity 300ms var(--ease-out-expo); }
+.wire-live { stroke-dasharray: 1200; animation: current 900ms var(--ease-out-expo) both; }
+@keyframes current { from { stroke-dashoffset: 1200; } to { stroke-dashoffset: 0; } }
+.node { transition: fill 400ms var(--ease-out-expo), stroke 400ms var(--ease-out-expo); }
