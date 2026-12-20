@@ -1,3 +1,5 @@
+import { workspaceToken } from './session';
+
 export type Event = {
   id: string;
   name: string;
@@ -89,7 +91,15 @@ export class RequestError extends Error {
 }
 
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`/api${path}`, init);
+  const headers = new Headers(init.headers);
+  const token = await workspaceToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  let response = await fetch(`/api${path}`, { ...init, headers });
+  if (token && response.status === 401) {
+    const refreshed = await workspaceToken(token);
+    headers.set('Authorization', `Bearer ${refreshed}`);
+    response = await fetch(`/api${path}`, { ...init, headers });
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     const detail = body?.detail;

@@ -40,8 +40,7 @@ export function OperationsTools({ eventId, data, mutate, busy }: WorkspaceProps)
         {notices.map((notice) => <li key={notice.id} className="border-b border-rule pb-2">
           <p>{notice.trigger && <span className="text-stone">{notice.trigger} · </span>}{notice.message}</p>
           {!notice.read_at && <button type="button" className="btn-line" onClick={() => void mutate(async () => {
-            await fetch(`/api${path}/notifications/${encodeURIComponent(notice.id)}/read`, { method: 'POST' })
-              .then((response) => { if (!response.ok) throw new Error('Could not mark notification read'); });
+            await post(`${path}/notifications/${encodeURIComponent(notice.id)}/read`);
             setRefresh((value) => value + 1);
           })}>Mark read</button>}
         </li>)}

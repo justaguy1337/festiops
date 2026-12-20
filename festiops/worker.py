@@ -1,6 +1,7 @@
 """Claim one durable local job at a time and publish through its lease."""
 
 import argparse
+import os
 from collections.abc import Callable
 from dataclasses import replace
 import logging
@@ -12,7 +13,7 @@ from synapse.engine import ExecutionStopped, TaskDeadlineExceeded
 from synapse.models import EngineState, JsonValue, Run
 from synapse.planner import WorkflowDraft
 
-from .api import database_path
+from .api import configured_store
 from .demo import REQUIRED_TASKS, build_event, connect_bedrock, event_tasks
 from .giftchain import SemanticAllocator
 from .store import EventStore, Lease
@@ -106,7 +107,7 @@ def main() -> None:
         backend = connect_bedrock() if args.bedrock else None
     except (ValueError, ModuleNotFoundError) as error:
         parser.error(str(error))
-    store = EventStore(database_path())
+    store = configured_store()
     allocator = SemanticAllocator(backend.embed, backend.propose) if backend else None
     planner = backend.propose if backend else None
     if args.once:
@@ -114,7 +115,7 @@ def main() -> None:
         return
     while True:
         if not work_once(store, allocator, planner=planner, task_timeout=args.task_timeout):
-            sleep(0.5)
+            sleep(2 if os.getenv("FESTIOPS_DATABASE_URL") else 0.5)
 
 
 if __name__ == "__main__":

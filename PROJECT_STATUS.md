@@ -1,5 +1,7 @@
 # Project status
 
+Hosted workspace support: Supabase anonymous identity verification, browser session persistence, and PostgreSQL storage now share the existing transactional worker and ownership checks. PostgreSQL publication and owner isolation passed locally; live Supabase and Railway verification require project configuration. See [SUPABASE_DEPLOYMENT.md](SUPABASE_DEPLOYMENT.md).
+
 ## Deadline submission pass
 
 Added deterministic natural-language workflow selection, versioned recipient preference and gift price edits, and 20-scenario master-plan coverage through 17 paired comparisons and eight additional controlled safety checks. The judge walkthrough is in [SUBMISSION.md](SUBMISSION.md). The broader natural-language parser, arbitrary activity scheduling, configurable new gift catalog items and comprehensive model evaluation remain deferred.

@@ -1,5 +1,7 @@
 # FestiOps, GiftChain and SYNAPSE
 
+Hosted workspace integration: configure Supabase Free and Railway using [SUPABASE_DEPLOYMENT.md](SUPABASE_DEPLOYMENT.md); verify anonymous session isolation through Vercel. Local SQLite remains supported.
+
 Deadline priorities implemented: local goal planning, existing gift price/recipient editing, master-plan scenario coverage and submission walkthrough. Deferred beyond the submission pass: arbitrary scheduling and activities, full catalog/profile creation and import, broader context contracts and memory synchronization, full local vector-only workflow recomputation, and live AWS/model integration. See [SUBMISSION.md](SUBMISSION.md).
 
 Stretch progress: the SDK has optional Neptune and AgentCore Memory adapters, persistent local memory and a checkpoint repository. FestiOps exposes resource editing, including an owner-wide dated-event pool and individually bookable equipment units, notifications, templates and document review. A local action queue requires explicit current-revision approval and passes a stable idempotency key to an injected transport. Remaining stretch work includes live adapter verification and automatic synchronization, vendor-specific external API configuration, automated external dispatch and model-based evaluation.

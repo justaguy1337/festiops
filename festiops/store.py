@@ -72,6 +72,9 @@ class EventStore:
         self.path = path
         self._clock = clock
         path.parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _initialize(self) -> None:
         with self._transaction(write=True) as db:
             db.execute("""CREATE TABLE IF NOT EXISTS events (
                 id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL,
@@ -121,19 +124,22 @@ class EventStore:
                 id TEXT NOT NULL, revision INTEGER NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL,
                 approved_at REAL, receipt TEXT, PRIMARY KEY(event_id,id)
             )""")
-            db.execute("""CREATE TRIGGER IF NOT EXISTS notify_queued AFTER INSERT ON runs
-                BEGIN INSERT OR IGNORE INTO notifications(id,event_id,run_id,kind,message)
-                VALUES(NEW.id||':pending',NEW.event_id,NEW.id,'pending','Planning or disruption queued'); END""")
-            db.execute("""CREATE TRIGGER IF NOT EXISTS notify_terminal AFTER UPDATE OF status ON runs
-                WHEN NEW.status <> OLD.status AND NEW.status IN ('succeeded','failed','cancelled','superseded')
-                BEGIN INSERT OR IGNORE INTO notifications(id,event_id,run_id,kind,message)
-                VALUES(NEW.id||':'||NEW.status,NEW.event_id,NEW.id,NEW.status,
-                    CASE WHEN NEW.status='succeeded' THEN 'Plan published; approval pending'
-                         ELSE COALESCE(NEW.error,NEW.status) END); END""")
-            db.execute("""CREATE TRIGGER IF NOT EXISTS notify_approved AFTER UPDATE OF approved_at ON runs
-                WHEN OLD.approved_at IS NULL AND NEW.approved_at IS NOT NULL
-                BEGIN INSERT OR IGNORE INTO notifications(id,event_id,run_id,kind,message)
-                VALUES(NEW.id||':approved',NEW.event_id,NEW.id,'approved','Plan approved'); END""")
+            self._initialize_notifications(db)
+
+    def _initialize_notifications(self, db) -> None:
+        db.execute("""CREATE TRIGGER IF NOT EXISTS notify_queued AFTER INSERT ON runs
+            BEGIN INSERT OR IGNORE INTO notifications(id,event_id,run_id,kind,message)
+            VALUES(NEW.id||':pending',NEW.event_id,NEW.id,'pending','Planning or disruption queued'); END""")
+        db.execute("""CREATE TRIGGER IF NOT EXISTS notify_terminal AFTER UPDATE OF status ON runs
+            WHEN NEW.status <> OLD.status AND NEW.status IN ('succeeded','failed','cancelled','superseded')
+            BEGIN INSERT OR IGNORE INTO notifications(id,event_id,run_id,kind,message)
+            VALUES(NEW.id||':'||NEW.status,NEW.event_id,NEW.id,NEW.status,
+                CASE WHEN NEW.status='succeeded' THEN 'Plan published; approval pending'
+                     ELSE COALESCE(NEW.error,NEW.status) END); END""")
+        db.execute("""CREATE TRIGGER IF NOT EXISTS notify_approved AFTER UPDATE OF approved_at ON runs
+            WHEN OLD.approved_at IS NULL AND NEW.approved_at IS NOT NULL
+            BEGIN INSERT OR IGNORE INTO notifications(id,event_id,run_id,kind,message)
+            VALUES(NEW.id||':approved',NEW.event_id,NEW.id,'approved','Plan approved'); END""")
 
     @contextmanager
     def _transaction(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
@@ -174,7 +180,7 @@ class EventStore:
                    (run_id, event_id, revision, trigger, source))
         db.execute("UPDATE events SET active_run = ? WHERE id = ?", (run_id, event_id))
         if trigger.startswith("Stock update"):
-            state = STATE.validate_json(db.execute("SELECT state FROM events WHERE id=?", (event_id,)).fetchone()[0])
+            state = STATE.validate_json(db.execute("SELECT state FROM events WHERE id=?", (event_id,)).fetchone()["state"])
             preferred = state.facts["preferred_gift"][-1].value
             stock = state.facts[f"catalog/{preferred}"][-1].value["in_stock"]
             volunteers = state.facts["volunteer_count"][-1].value

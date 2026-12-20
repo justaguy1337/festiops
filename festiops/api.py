@@ -1,4 +1,4 @@
-"""Loopback-only local API for the FestiOps event workflow."""
+"""Local and authenticated hosted API for the FestiOps event workflow."""
 
 from dataclasses import asdict
 from datetime import date
@@ -8,6 +8,9 @@ from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
+
+from .auth import LOCAL_OWNER, SupabaseAuth, request_owner
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from .demo import build_event, event_agents
@@ -19,7 +22,6 @@ from .logistics import Supply
 from .venues import Venue
 from .documents import extract_document
 
-LOCAL_OWNER = "local-organiser"
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 EventDate = Annotated[str, StringConstraints(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")]
 Clock = Annotated[str, StringConstraints(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")]
@@ -201,9 +203,45 @@ def database_path() -> Path:
     return Path(os.getenv("FESTIOPS_DB", ".festivia/events.sqlite3"))
 
 
+def configured_store(path: Path | None = None) -> EventStore:
+    dsn = os.getenv("FESTIOPS_DATABASE_URL") if path is None else None
+    if dsn:
+        from .postgres import PostgresEventStore
+        return PostgresEventStore(dsn)
+    return EventStore(path if path is not None else database_path())
+
+
 def create_app(path: Path | None = None) -> FastAPI:
-    store = EventStore(path if path is not None else database_path())
-    app = FastAPI(title="FestiOps Local API")
+    auth = SupabaseAuth.from_environment()
+    if path is None and os.getenv("RAILWAY_ENVIRONMENT") and (not auth or not os.getenv("FESTIOPS_DATABASE_URL")):
+        raise ValueError("Railway requires Supabase authentication and FESTIOPS_DATABASE_URL")
+    if path is None and os.getenv("FESTIOPS_DATABASE_URL") and auth is None:
+        raise ValueError("Hosted database requires Supabase authentication")
+    store = configured_store(path)
+    app = FastAPI(title="FestiOps API")
+
+    @app.middleware("http")
+    async def workspace_identity(request: Request, call_next):
+        if auth is None or request.url.path in {"/health", "/ready", "/auth/config"}:
+            return await call_next(request)
+        try:
+            owner = await run_in_threadpool(auth.owner, request.headers.get("Authorization", ""))
+        except PermissionError as error:
+            return JSONResponse({"detail": str(error)}, status_code=401, headers={"Cache-Control": "no-store"})
+        except ConnectionError as error:
+            return JSONResponse({"detail": str(error)}, status_code=503, headers={"Cache-Control": "no-store"})
+        token = request_owner.set(owner)
+        try:
+            response = await call_next(request)
+            response.headers["Cache-Control"] = "private, no-store"
+            return response
+        finally:
+            request_owner.reset(token)
+
+    @app.get("/auth/config")
+    def auth_config():
+        return JSONResponse({"mode": "supabase", "url": auth.url, "key": auth.key} if auth else {"mode": "local"},
+                            headers={"Cache-Control": "no-store"})
 
     @app.exception_handler(NotFound)
     async def not_found(_request: Request, error: NotFound):
@@ -215,12 +253,12 @@ def create_app(path: Path | None = None) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "mode": "local"}
+        return {"status": "ok", "mode": "supabase" if auth else "local"}
 
     @app.get("/ready")
     def ready():
-        store.events(LOCAL_OWNER)
-        return {"status": "ready", "mode": "local"}
+        store.events(request_owner.get())
+        return {"status": "ready", "mode": "supabase" if auth else "local"}
 
     @app.get("/evaluation")
     def evaluation():
@@ -230,58 +268,58 @@ def create_app(path: Path | None = None) -> FastAPI:
     def create_event(body: EventInput):
         recipients = None if body.recipients is None else [recipient.model_dump() for recipient in body.recipients]
         return store.create_event(
-            LOCAL_OWNER, body.name, body.attendees, body.volunteer_count, body.budget_inr, recipients=recipients,
+            request_owner.get(), body.name, body.attendees, body.volunteer_count, body.budget_inr, recipients=recipients,
             goal=body.goal, event_date=body.event_date, template=body.template,
         )
 
     @app.get("/events")
     def list_events():
-        return store.events(LOCAL_OWNER)
+        return store.events(request_owner.get())
 
     @app.get("/events/{event_id}")
     def event_detail(event_id: str):
-        return store.event(LOCAL_OWNER, event_id)
+        return store.event(request_owner.get(), event_id)
 
     @app.get("/events/{event_id}/inventory")
     def inventory(event_id: str):
-        return store.inventory(LOCAL_OWNER, event_id)
+        return store.inventory(request_owner.get(), event_id)
 
     @app.post("/events/{event_id}/inventory", status_code=202)
     def edit_inventory(event_id: str, body: ResourceEdit):
         resource = (Venue(body.id, body.name, body.capacity, body.cost_inr, body.available, body.opens_at, body.closes_at)
                     if body.kind == "venue" else Supply(body.id, body.name, body.kind, body.cost_inr,
                     body.capacity, body.opens_at, body.closes_at, body.available))
-        return store.edit_resource(LOCAL_OWNER, event_id, update_id=body.update_id,
+        return store.edit_resource(request_owner.get(), event_id, update_id=body.update_id,
                                    expected_revision=body.expected_revision, source=body.source, resource=resource,
                                    shared=body.shared, quantity=body.quantity)
 
     @app.get("/events/{event_id}/notifications")
     def notifications(event_id: str):
-        return store.notifications(LOCAL_OWNER, event_id)
+        return store.notifications(request_owner.get(), event_id)
 
     @app.get("/events/{event_id}/actions")
     def actions(event_id: str):
-        return store.actions(LOCAL_OWNER, event_id)
+        return store.actions(request_owner.get(), event_id)
 
     @app.post("/events/{event_id}/actions")
     def request_action(event_id: str, body: ActionInput):
-        return store.request_action(LOCAL_OWNER, event_id, **body.model_dump())
+        return store.request_action(request_owner.get(), event_id, **body.model_dump())
 
     @app.post("/events/{event_id}/actions/{action_id}/approve", status_code=204)
     def approve_action(event_id: str, action_id: str):
-        store.approve_action(LOCAL_OWNER, event_id, action_id)
+        store.approve_action(request_owner.get(), event_id, action_id)
 
     @app.post("/events/{event_id}/actions/{action_id}/deliver")
     def deliver_action(event_id: str, action_id: str):
-        return {"receipt": store.deliver_action(LOCAL_OWNER, event_id, action_id)}
+        return {"receipt": store.deliver_action(request_owner.get(), event_id, action_id)}
 
     @app.post("/events/{event_id}/notifications/{notification_id}/read", status_code=204)
     def read_notification(event_id: str, notification_id: str):
-        store.read_notification(LOCAL_OWNER, event_id, notification_id)
+        store.read_notification(request_owner.get(), event_id, notification_id)
 
     @app.post("/events/{event_id}/documents/preview")
     def preview_document(event_id: str, body: DocumentInput):
-        event, engine = store.event_engine(LOCAL_OWNER, event_id)
+        event, engine = store.event_engine(request_owner.get(), event_id)
         try:
             result = extract_document(body.name, body.content)
         except Exception as error:
@@ -295,7 +333,7 @@ def create_app(path: Path | None = None) -> FastAPI:
 
     @app.post("/events/{event_id}/documents/accept", status_code=202)
     def accept_document(event_id: str, body: DocumentAccept):
-        store.event(LOCAL_OWNER, event_id)
+        store.event(request_owner.get(), event_id)
         try:
             result = extract_document(body.name, body.content)
             item = result["observations"][body.observation]
@@ -304,28 +342,28 @@ def create_app(path: Path | None = None) -> FastAPI:
         values = {"start": None, "budget_inr": None, "attendees": None}
         values[item["field"]] = item["value"]
         source = f"Document {result['sha256']} {result['name'][:100]} page {item['page'] or 'text'}"
-        return store.edit_event_inputs(LOCAL_OWNER, event_id, update_id=body.update_id,
+        return store.edit_event_inputs(request_owner.get(), event_id, update_id=body.update_id,
                                       expected_revision=body.expected_revision, source=source, **values)
 
     @app.patch("/events/{event_id}")
     def rename_event(event_id: str, body: EventRename):
-        return store.rename_event(LOCAL_OWNER, event_id, body.name)
+        return store.rename_event(request_owner.get(), event_id, body.name)
 
     @app.delete("/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
     def delete_event(event_id: str):
-        store.delete_event(LOCAL_OWNER, event_id)
+        store.delete_event(request_owner.get(), event_id)
 
     @app.post("/events/{event_id}/detail-edits", status_code=status.HTTP_202_ACCEPTED)
     def edit_details(event_id: str, body: DetailEdit):
-        return store.edit_event_details(LOCAL_OWNER, event_id, **body.model_dump(exclude_unset=True))
+        return store.edit_event_details(request_owner.get(), event_id, **body.model_dump(exclude_unset=True))
 
     @app.post("/events/{event_id}/plan", status_code=status.HTTP_202_ACCEPTED)
     def start_plan(event_id: str):
-        return store.start_plan(LOCAL_OWNER, event_id)
+        return store.start_plan(request_owner.get(), event_id)
 
     @app.get("/events/{event_id}/plan")
     def read_plan(event_id: str):
-        event, engine = store.event_engine(LOCAL_OWNER, event_id)
+        event, engine = store.event_engine(request_owner.get(), event_id)
         plan = engine.plan()
         roster = engine.fact_history("recipients")[-1].value
         return {"event": event, **asdict(plan), "current": event["published_revision"] == event["revision"],
@@ -335,7 +373,7 @@ def create_app(path: Path | None = None) -> FastAPI:
 
     @app.get("/events/{event_id}/graph")
     def graph(event_id: str):
-        _, engine = store.event_engine(LOCAL_OWNER, event_id)
+        _, engine = store.event_engine(request_owner.get(), event_id)
         graph = engine.graph()
         return {**graph, "batches": task_batches(graph["tasks"])}
 
@@ -345,7 +383,7 @@ def create_app(path: Path | None = None) -> FastAPI:
 
     @app.get("/events/{event_id}/gifts")
     def gifts(event_id: str):
-        event, engine = store.event_engine(LOCAL_OWNER, event_id)
+        event, engine = store.event_engine(request_owner.get(), event_id)
         state = engine.checkpoint()
         decisions = engine.plan().decisions
         pickup = engine.fact_history("pickup_slot")[-1].value
@@ -358,70 +396,70 @@ def create_app(path: Path | None = None) -> FastAPI:
 
     @app.post("/events/{event_id}/updates", status_code=status.HTTP_202_ACCEPTED)
     def disruption(event_id: str, body: StockUpdate):
-        return store.update_stock(LOCAL_OWNER, event_id, **body.model_dump(exclude={"entity_id"}))
+        return store.update_stock(request_owner.get(), event_id, **body.model_dump(exclude={"entity_id"}))
 
     @app.post("/events/{event_id}/gift-prices", status_code=202)
     def edit_price(event_id: str, body: PriceEdit):
-        return store.edit_gift_price(LOCAL_OWNER, event_id, **body.model_dump())
+        return store.edit_gift_price(request_owner.get(), event_id, **body.model_dump())
 
     @app.post("/events/{event_id}/recipients", status_code=202)
     def edit_recipient(event_id: str, body: RecipientEdit):
-        return store.edit_recipient(LOCAL_OWNER, event_id, update_id=body.update_id,
+        return store.edit_recipient(request_owner.get(), event_id, update_id=body.update_id,
                                     expected_revision=body.expected_revision, recipient=body.recipient, source=body.source)
 
     @app.post("/events/{event_id}/venue-cancellations", status_code=status.HTTP_202_ACCEPTED)
     def venue_cancellation(event_id: str, body: VenueCancellation):
-        return store.cancel_venue(LOCAL_OWNER, event_id, **body.model_dump())
+        return store.cancel_venue(request_owner.get(), event_id, **body.model_dump())
 
     @app.post("/events/{event_id}/volunteer-cancellations", status_code=status.HTTP_202_ACCEPTED)
     def volunteer_cancellation(event_id: str, body: VolunteerCancellation):
-        return store.cancel_volunteer(LOCAL_OWNER, event_id, **body.model_dump())
+        return store.cancel_volunteer(request_owner.get(), event_id, **body.model_dump())
 
     @app.post("/events/{event_id}/supply-disruptions", status_code=status.HTTP_202_ACCEPTED)
     def supply_disruption(event_id: str, body: SupplyDisruption):
-        return store.mark_supply_unavailable(LOCAL_OWNER, event_id, **body.model_dump())
+        return store.mark_supply_unavailable(request_owner.get(), event_id, **body.model_dump())
 
     @app.get("/events/{event_id}/runs")
     def run_history(event_id: str):
-        return store.run_history(LOCAL_OWNER, event_id)
+        return store.run_history(request_owner.get(), event_id)
 
     @app.post("/events/{event_id}/schedule-edits", status_code=status.HTTP_202_ACCEPTED)
     def edit_schedule(event_id: str, body: SlotEdit):
-        return store.edit_slot(LOCAL_OWNER, event_id, **body.model_dump())
+        return store.edit_slot(request_owner.get(), event_id, **body.model_dump())
 
     @app.post("/events/{event_id}/planning-edits", status_code=status.HTTP_202_ACCEPTED)
     def edit_planning(event_id: str, body: PlanningEdit):
-        return store.edit_event_inputs(LOCAL_OWNER, event_id, **body.model_dump())
+        return store.edit_event_inputs(request_owner.get(), event_id, **body.model_dump())
 
     @app.get("/events/{event_id}/runs/{run_id}/evidence/{task}")
     def run_evidence(event_id: str, run_id: str, task: str):
-        return store.run_evidence(LOCAL_OWNER, event_id, run_id, task)
+        return store.run_evidence(request_owner.get(), event_id, run_id, task)
 
     @app.get("/events/{event_id}/run-comparison")
     def run_comparison(event_id: str, before: str, after: str):
-        return store.compare_runs(LOCAL_OWNER, event_id, before, after)
+        return store.compare_runs(request_owner.get(), event_id, before, after)
 
     @app.get("/runs/{run_id}")
     def run(run_id: str):
-        return store.run(LOCAL_OWNER, run_id)
+        return store.run(request_owner.get(), run_id)
 
     @app.get("/runs/{run_id}/trace")
     def trace(run_id: str):
-        run = store.run(LOCAL_OWNER, run_id)
+        run = store.run(request_owner.get(), run_id)
         if run["trace"] is None:
             raise HTTPException(status.HTTP_409_CONFLICT, "No published trace for this run")
         return run["trace"]
 
     @app.post("/runs/{run_id}/approve")
     def approve(run_id: str):
-        return store.approve(LOCAL_OWNER, run_id)
+        return store.approve(request_owner.get(), run_id)
 
     @app.post("/runs/{run_id}/retry", status_code=status.HTTP_202_ACCEPTED)
     def retry(run_id: str):
-        return store.retry(LOCAL_OWNER, run_id)
+        return store.retry(request_owner.get(), run_id)
 
     @app.post("/runs/{run_id}/cancel")
     def cancel(run_id: str):
-        return store.cancel_run(LOCAL_OWNER, run_id)
+        return store.cancel_run(request_owner.get(), run_id)
 
     return app
