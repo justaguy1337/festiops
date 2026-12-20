@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://festiops-production.up.railway.app/:path*"
+    },
+    {
+      "source": "/demo",
+      "destination": "/index.html"
+    }
+  ]
+}
