@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from .auth import LOCAL_OWNER, SupabaseAuth, request_owner
+from .auth import LOCAL_OWNER, SupabaseAuth, request_identity, request_owner
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from .demo import build_event, event_agents
@@ -225,23 +225,33 @@ def create_app(path: Path | None = None) -> FastAPI:
         if auth is None or request.url.path in {"/health", "/ready", "/auth/config"}:
             return await call_next(request)
         try:
-            owner = await run_in_threadpool(auth.owner, request.headers.get("Authorization", ""))
+            identity = await run_in_threadpool(auth.owner, request.headers.get("Authorization", ""))
         except PermissionError as error:
             return JSONResponse({"detail": str(error)}, status_code=401, headers={"Cache-Control": "no-store"})
         except ConnectionError as error:
             return JSONResponse({"detail": str(error)}, status_code=503, headers={"Cache-Control": "no-store"})
-        token = request_owner.set(owner)
+        token = request_owner.set(identity.id)
+        identity_token = request_identity.set(identity)
         try:
             response = await call_next(request)
             response.headers["Cache-Control"] = "private, no-store"
             return response
         finally:
             request_owner.reset(token)
+            request_identity.reset(identity_token)
 
     @app.get("/auth/config")
     def auth_config():
         return JSONResponse({"mode": "supabase", "url": auth.url, "key": auth.key} if auth else {"mode": "local"},
                             headers={"Cache-Control": "no-store"})
+
+    @app.get("/auth/session")
+    def auth_session():
+        identity = request_identity.get()
+        if identity is None:
+            return {"mode": "local"}
+        return {"mode": "supabase", "id": identity.id, "guest": identity.guest, "email": identity.email,
+                "demo_used": identity.guest and store.trial_used(identity.id)}
 
     @app.exception_handler(NotFound)
     async def not_found(_request: Request, error: NotFound):
@@ -267,9 +277,10 @@ def create_app(path: Path | None = None) -> FastAPI:
     @app.post("/events", status_code=status.HTTP_201_CREATED)
     def create_event(body: EventInput):
         recipients = None if body.recipients is None else [recipient.model_dump() for recipient in body.recipients]
+        identity = request_identity.get()
         return store.create_event(
             request_owner.get(), body.name, body.attendees, body.volunteer_count, body.budget_inr, recipients=recipients,
-            goal=body.goal, event_date=body.event_date, template=body.template,
+            goal=body.goal, event_date=body.event_date, template=body.template, guest=bool(identity and identity.guest),
         )
 
     @app.get("/events")

@@ -1,5 +1,7 @@
 # Project status
 
+Hosted accounts: visible email/password registration and sign-in, explicit browser-cached guest demo, and a transactional one-event guest limit are implemented. Live email verification requires Supabase provider/SMTP configuration.
+
 Hosted workspace support: Supabase anonymous identity verification, browser session persistence, and PostgreSQL storage now share the existing transactional worker and ownership checks. PostgreSQL publication and owner isolation passed locally; live Supabase and Railway verification require project configuration. See [SUPABASE_DEPLOYMENT.md](SUPABASE_DEPLOYMENT.md).
 
 ## Deadline submission pass

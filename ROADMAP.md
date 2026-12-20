@@ -1,5 +1,7 @@
 # FestiOps, GiftChain and SYNAPSE
 
+Hosted authentication: enable Supabase Email and Anonymous providers, configure redirect URL and email delivery, and verify registration and sign-in on Vercel. Guest workspaces retain a one-event demo limit.
+
 Hosted workspace integration: configure Supabase Free and Railway using [SUPABASE_DEPLOYMENT.md](SUPABASE_DEPLOYMENT.md); verify anonymous session isolation through Vercel. Local SQLite remains supported.
 
 Deadline priorities implemented: local goal planning, existing gift price/recipient editing, master-plan scenario coverage and submission walkthrough. Deferred beyond the submission pass: arbitrary scheduling and activities, full catalog/profile creation and import, broader context contracts and memory synchronization, full local vector-only workflow recomputation, and live AWS/model integration. See [SUBMISSION.md](SUBMISSION.md).

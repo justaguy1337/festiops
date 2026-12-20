@@ -13,6 +13,8 @@ import { useEventData } from './useEventData';
 import type { Mutate, WorkspaceProps } from './useEventData';
 import { useUrlState, WORKSPACES } from './useUrlState';
 import type { WorkspaceId } from './useUrlState';
+import AccountAccess from './AccountAccess';
+import type { WorkspaceIdentity } from '../session';
 import '../theme.css';
 
 const VIEWS: Record<WorkspaceId, (props: WorkspaceProps) => ReactNode> = {
@@ -20,6 +22,10 @@ const VIEWS: Record<WorkspaceId, (props: WorkspaceProps) => ReactNode> = {
 };
 
 export default function App() {
+  return <AccountAccess>{(user, leave, markTrialUsed) => <Workspace key={user.mode === 'local' ? 'local' : user.id} user={user} leave={leave} markTrialUsed={markTrialUsed} />}</AccountAccess>;
+}
+
+function Workspace({ user, leave, markTrialUsed }: { user: WorkspaceIdentity; leave: () => void; markTrialUsed: () => void }) {
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [eventsError, setEventsError] = useState('');
@@ -75,7 +81,8 @@ export default function App() {
   const running = run?.status === 'pending' || run?.status === 'running';
   const status = run ? `${running ? 'Job' : 'Last job'} ${run.status} · revision ${run.project_revision}`
     : eventId && !data ? 'Loading event…' : 'No job running';
-  const showCreate = !loading && (creating || (!events.length && !offline));
+  const trialUsed = user.mode === 'supabase' && user.guest && (user.demo_used || events.length > 0);
+  const showCreate = !loading && !trialUsed && (creating || (!events.length && !offline));
   const active = data?.plan.event;
   const View = VIEWS[url.workspace];
   const tabs = useRef<HTMLElement>(null);
@@ -97,7 +104,11 @@ export default function App() {
             {events.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}
           </select>
         </div>}
-        <button type="button" className="btn-line" onClick={() => { setCreating(true); setError(''); url.selectWorkspace('event'); }}>New event</button>
+        {!trialUsed && <button type="button" className="btn-line" onClick={() => { setCreating(true); setError(''); url.selectWorkspace('event'); }}>New event</button>}
+        {user.mode === 'supabase' && <div className="ml-auto flex items-center gap-3">
+          <span className="text-sm text-stone">{user.guest ? 'Guest demo' : user.email || 'Account'}</span>
+          <button type="button" className="btn-line" onClick={leave}>{user.guest ? 'Sign in / register' : 'Sign out'}</button>
+        </div>}
         <div className="min-w-0 lg:ml-auto">
           <StatusLine error={offline} retry={() => setRefresh((value) => value + 1)}>{status}</StatusLine>
         </div>
@@ -142,6 +153,7 @@ export default function App() {
           {error && <p role="alert" className="mt-0 mb-6 border-l-2 border-ember pl-3 text-ivory">{error}</p>}
           <CreateEvent busy={busy} submit={(input) => void mutate(async () => {
             const event = await post<Event>('/events', input);
+            if (user.mode === 'supabase' && user.guest) markTrialUsed();
             selectEvent(event.id);
             url.selectWorkspace('event');
           })} />
@@ -149,6 +161,7 @@ export default function App() {
             onClick={() => { setCreating(false); setError(''); }}>Cancel</button>}
         </>
         : data ? <View key={eventId} eventId={eventId} data={data} mutate={mutate} busy={busy} error={error} />
+          : trialUsed && !events.length ? <p className="text-stone">Your guest demo has ended. <button type="button" className="btn-line" onClick={leave}>Create an account</button> to plan more events.</p>
           : !offline && <p role="status" className="text-stone">Loading event…</p>}</WorkspaceBoundary>}
     </main>
   </>;

@@ -14,6 +14,16 @@ request_owner: ContextVar[str] = ContextVar("request_owner", default=LOCAL_OWNER
 
 
 @dataclass(frozen=True)
+class Identity:
+    id: str
+    guest: bool
+    email: str | None = None
+
+
+request_identity: ContextVar[Identity | None] = ContextVar("request_identity", default=None)
+
+
+@dataclass(frozen=True)
 class SupabaseAuth:
     url: str
     key: str
@@ -28,7 +38,7 @@ class SupabaseAuth:
             raise ValueError("Configure SUPABASE_URL and a Supabase publishable key together")
         return cls(url, key)
 
-    def owner(self, authorization: str) -> str:
+    def owner(self, authorization: str) -> Identity:
         if not authorization.startswith("Bearer ") or not authorization[7:].strip():
             raise PermissionError("Anonymous workspace authentication required")
         request = Request(f"{self.url}/auth/v1/user", headers={
@@ -44,6 +54,8 @@ class SupabaseAuth:
         except (URLError, TimeoutError, ValueError):
             raise ConnectionError("Workspace authentication is unavailable") from None
         try:
-            return str(UUID(user["id"]))
+            if not isinstance(user["is_anonymous"], bool):
+                raise ValueError("Invalid identity type")
+            return Identity(str(UUID(user["id"])), user["is_anonymous"], user.get("email") or None)
         except (KeyError, ValueError, TypeError):
             raise PermissionError("Invalid workspace identity") from None

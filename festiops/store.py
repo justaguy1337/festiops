@@ -124,6 +124,8 @@ class EventStore:
                 id TEXT NOT NULL, revision INTEGER NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL,
                 approved_at REAL, receipt TEXT, PRIMARY KEY(event_id,id)
             )""")
+            db.execute("CREATE TABLE IF NOT EXISTS guest_trials (owner TEXT PRIMARY KEY)")
+            db.execute("INSERT INTO guest_trials(owner) SELECT DISTINCT owner FROM events WHERE owner IS NOT NULL ON CONFLICT DO NOTHING")
             self._initialize_notifications(db)
 
     def _initialize_notifications(self, db) -> None:
@@ -193,7 +195,7 @@ class EventStore:
     def create_event(
         self, owner: str, name: str, attendees: int, volunteers: int, budget: int,
         *, recipients: list[dict[str, JsonValue]] | None = None,
-        goal: str | None = None, event_date: str | None = None, template: str = "festival",
+        goal: str | None = None, event_date: str | None = None, template: str = "festival", guest: bool = False,
     ) -> dict:
         event_id = uuid4().hex
         engine = build_event(volunteer_count=volunteers, budget_limit=budget, attendees=attendees,
@@ -201,12 +203,18 @@ class EventStore:
         if template != "festival":
             engine.record_fact("event_template", "event_metadata", template, "Organiser template selection")
         with self._transaction(write=True) as db:
+            if guest and not db.execute("INSERT INTO guest_trials(owner) VALUES (?) ON CONFLICT DO NOTHING", (owner,)).rowcount:
+                raise Conflict("Your guest demo has already been used. Create an account to plan more events.")
             if event_date is not None:
                 self._apply_shared_resources(db, owner, engine)
             db.execute("""INSERT INTO events (id, owner, name, attendees, revision, state, event_date)
                 VALUES (?, ?, ?, ?, 1, ?, ?)""",
                        (event_id, owner, name, attendees, STATE.dump_json(engine.checkpoint()), event_date))
         return self.event(owner, event_id)
+
+    def trial_used(self, owner: str) -> bool:
+        with self._transaction() as db:
+            return db.execute("SELECT 1 FROM guest_trials WHERE owner=?", (owner,)).fetchone() is not None
 
     def events(self, owner: str) -> list[dict]:
         with self._transaction() as db:

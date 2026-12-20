@@ -92,5 +92,5 @@ class PostgresEventStore(EventStore):
             END $$""")
         db.execute("DROP TRIGGER IF EXISTS notify_run ON runs")
         db.execute("CREATE TRIGGER notify_run AFTER INSERT OR UPDATE ON runs FOR EACH ROW EXECUTE FUNCTION notify_run()")
-        for table in ("events", "runs", "updates", "bookings", "notifications", "shared_resources", "approved_actions"):
+        for table in ("events", "runs", "updates", "bookings", "notifications", "shared_resources", "approved_actions", "guest_trials"):
             db.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
