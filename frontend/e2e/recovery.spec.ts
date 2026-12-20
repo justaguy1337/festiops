@@ -60,12 +60,12 @@ test('venue cancellation selects a fitting backup and shows why the next repair 
   await page.getByRole('button', { name: 'Run initial plan' }).click();
   await expect(page.getByText('Repair pending', { exact: true })).toBeVisible();
   processJob();
-  await expect(page.getByText('College auditorium', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Current venue' }).getByText('College auditorium', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Cancel current venue' }).click();
   await expect(page.getByText('Repair pending', { exact: true })).toBeVisible();
   processJob();
-  await expect(page.getByText('Community hall', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Current venue' }).getByText('Community hall', { exact: true })).toBeVisible();
   await expect(page.getByText(/Capacity: 130/)).toBeVisible();
   await expect(page.getByText('₹46,500', { exact: true })).toBeVisible();
 
@@ -82,7 +82,7 @@ test('venue cancellation selects a fitting backup and shows why the next repair 
   processJob();
   await expect(page.getByRole('alert')).toContainText('No available venue can fit 120 attendees. Seminar room seats 90.');
   await expect(page.getByRole('heading', { name: 'Last published venue' })).toBeVisible();
-  await expect(page.getByText('Community hall', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Last published venue' }).getByText('Community hall', { exact: true })).toBeVisible();
   await expect(page.getByText('Published revision 2', { exact: true })).toBeVisible();
   await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'SYNAPSE', exact: true }).click();
   await expect(page.getByText('Revision 3 · Failed')).toBeVisible();
@@ -116,7 +116,7 @@ test('volunteer cancellation reassigns duties and gifts while preserving the ven
   await expect(roster.getByText('19 active', { exact: true })).toBeVisible();
   await expect(duties.getByText(departing, { exact: true })).toHaveCount(0);
   await expect(setup.locator('strong')).toHaveText(/volunteer-/);
-  await expect(page.getByText('College auditorium', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Current venue' }).getByText('College auditorium', { exact: true })).toBeVisible();
   await expect(page.getByText('₹44,750', { exact: true })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'GiftChain', exact: true }).click();
@@ -184,7 +184,7 @@ test('Evaluation Lab measures both local strategies and explains rejected repair
   await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'Evaluation Lab', exact: true }).click();
   await page.getByRole('button', { name: 'Run local evaluation' }).click();
   const results = page.getByRole('region', { name: 'Evaluation results' });
-  await expect(results).toContainText('14 of 14 scenarios agreed.');
+  await expect(results).toContainText('17 of 17 scenarios agreed.');
   const table = results.getByRole('table', { name: 'Scenario results' });
   const chart = results.getByRole('table', { name: 'Chart data: tasks executed per scenario' });
   const checks = page.getByRole('region', { name: 'Publication checks' });

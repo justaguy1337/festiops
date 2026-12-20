@@ -72,7 +72,10 @@ test('publication checks listed and pending work named', async ({ page }) => {
   const checks = page.getByRole('region', { name: 'Publication checks' });
   await expect(checks.getByRole('row').filter({ hasText: 'passed' })).toHaveCount(2);
   const pending = page.getByRole('region', { name: 'Pending' });
-  await expect(pending.getByRole('listitem')).toHaveText(['Vector-only baseline: not run', 'Token accounting: not measured']);
+  await expect(pending.getByRole('listitem')).toHaveText(['End-to-end live vector-only baseline: not run', 'Token accounting: not measured']);
+  await expect(page.getByRole('region', { name: 'Local evidence checks' })).toContainText('Stale memory and event isolation · passed');
+  await expect(page.getByRole('region', { name: 'Local evidence checks' })).toContainText('Shared equipment inventory edit · passed');
+  await expect(page.getByRole('region', { name: 'Master-plan scenario coverage' })).toContainText('20 of 20 master-plan scenarios passed.');
 });
 
 test('outcome text covers differing, mixed and unexplained results', async ({ page, request }) => {

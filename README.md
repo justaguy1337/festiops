@@ -1,5 +1,17 @@
 # FestiOps, GiftChain and SYNAPSE
 
+**Judge walkthrough:** [SUBMISSION.md](SUBMISSION.md) includes setup, architecture, measured results and a three-minute recording script. Local natural-language planning recognises supported event goals and optionally adds a guest brief to the registered DAG. Confirm numeric requirements in the creation form. GiftChain now supports editing existing recipient preferences and existing product prices.
+
+## Stretch-goal local tools
+
+In **Event**, choose an event template at creation. The resource inventory editor accepts event-specific venue alternatives, caterers and equipment; existing stock edits remain in GiftChain. Select the shared option to propagate resource changes to the owner's dated events and seed future dated events. Multiple equipment units become distinct reservable IDs. Each saved resource change queues a versioned repair. Notifications show new job transitions and can be marked as read. In **Review a document**, upload TXT, Markdown, CSV (`field,value` columns) or a text-based PDF with labelled `attendees`, `budget_inr` or `start` values. Preview is read-only; accept a specific observation to submit a revision-checked edit with its document digest and page number.
+
+The independent SYNAPSE SDK can be built with `python -m pip wheel ./sdk --no-deps -w build/sdk` and installed from the wheel. Run `sdk/example.py` to see a shipping workflow without FestiOps. The public API includes graph and memory providers and a revision-fenced workflow repository. See [AWS deployment](AWS_DEPLOYMENT.md) for optional provider configuration and the scope of live verification.
+
+In **Booking and notification requests**, queue a request against a published plan, approve it explicitly, then choose **Deliver locally**. The local provider returns a deterministic simulated receipt. An injected vendor or notification transport can use the same approval and idempotency path once its real API is configured.
+
+Dated events also reserve venues for the fixture's 90-minute event window. Venue capacity, availability, opening and closing times and costs participate in the deterministic checks; the actual event-duration model remains fixture-based. Run `python -m festiops.scale` for a repeatable concurrent initial-plan and stock-repair measurement.
+
 FestiOps is a local festive-event recovery prototype. GiftChain plans gifts for a synthetic volunteer roster. SYNAPSE tracks dependent decisions and repairs only the affected parts of the plan.
 
 ```powershell

@@ -3,6 +3,7 @@
 from dataclasses import asdict, dataclass
 from datetime import time
 from itertools import product
+from typing import Protocol
 
 from synapse import Context, Engine
 from synapse.models import JsonValue
@@ -67,6 +68,19 @@ def _covers(supply: Supply, slot: Slot, reserved: list | tuple) -> bool:
                         and item["start"] < slot.ends for item in reserved))
 
 
+class VendorProvider(Protocol):
+    def available(self, slot: Slot, reserved: list | tuple, minimum_capacity: int = 1) -> tuple[Supply, ...]: ...
+
+
+class LocalVendorProvider:
+    def __init__(self, inventory: tuple[Supply, ...]):
+        self.inventory = inventory
+
+    def available(self, slot: Slot, reserved: list | tuple, minimum_capacity: int = 1) -> tuple[Supply, ...]:
+        return tuple(supply for supply in self.inventory
+                     if supply.capacity >= minimum_capacity and _covers(supply, slot, reserved))
+
+
 def _clock(minutes: int) -> str:
     return f"{minutes // 60:02}:{minutes % 60:02}"
 
@@ -80,8 +94,9 @@ def _equipment_bookings(
     slots: tuple[Slot, ...], inventory: tuple[Supply, ...], reserved: list | tuple = (),
 ) -> tuple[Supply, ...]:
     options = []
+    provider = LocalVendorProvider(inventory)
     for slot in slots:
-        eligible = tuple(supply for supply in inventory if _covers(supply, slot, reserved))
+        eligible = provider.available(slot, reserved)
         if not eligible:
             raise PlanConstraintError(
                 f"No available {slot.kind} covers {slot.name} from {_clock(slot.starts)} to {_clock(slot.ends)}."
@@ -129,8 +144,7 @@ def schedule_logistics(context: Context) -> dict[str, JsonValue]:
         raise PlanConstraintError("The gift pickup slot must end by the event start.")
     reserved_fact = context.facts.get(BOOKINGS_FACT)
     reserved = reserved_fact.value if reserved_fact else []
-    caterer = min((candidate for candidate in inventory
-                   if _covers(candidate, meal, reserved) and candidate.capacity >= attendees),
+    caterer = min(LocalVendorProvider(inventory).available(meal, reserved, attendees),
                   key=lambda supply: (supply.cost_inr, supply.id), default=None)
     if caterer is None:
         raise PlanConstraintError(

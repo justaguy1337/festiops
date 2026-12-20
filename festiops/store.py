@@ -16,10 +16,12 @@ from synapse import Engine
 from synapse.models import Decision, EngineState, JsonValue, Run
 
 from .demo import build_event, remove_volunteer, resize_roster
-from .giftchain import CatalogItem
+from .giftchain import CatalogItem, Recipient
 from .logistics import (BOOKINGS_FACT, FIXTURE_SUPPLIES, LOGISTICS_ENTITY, LOGISTICS_FACT, SLOT_NAMES, SLOTS_FACT,
                         Supply, clock_minutes, record_inventory)
-from .venues import BACKUPS_FACT, FIXTURE_BACKUPS, PRIMARY_VENUE_ID, Venue, record_backups
+from .venues import (BACKUPS_FACT, FIXTURE_BACKUPS, ORIGINAL_VENUE_COST, PRIMARY_TERMS_FACT, PRIMARY_VENUE_ID,
+                     VENUE_BOOKINGS_FACT, VENUE_OPTIONS_ENTITY, Venue, record_backups)
+from .actions import ActionProvider, LocalActions
 
 STATE = TypeAdapter(EngineState)
 STAGED_DECISIONS = TypeAdapter(dict[str, Decision])
@@ -96,6 +98,42 @@ class EventStore:
                 event_id TEXT NOT NULL REFERENCES events(id), resource TEXT NOT NULL,
                 start INTEGER NOT NULL, end INTEGER NOT NULL, PRIMARY KEY (event_id, resource, start, end)
             )""")
+            # Existing dated publications already own logistics bookings. Backfill their venue reservations.
+            for row in db.execute("""SELECT events.id,events.state FROM events WHERE event_date IS NOT NULL
+                AND EXISTS(SELECT 1 FROM bookings WHERE event_id=events.id)
+                AND NOT EXISTS(SELECT 1 FROM bookings WHERE event_id=events.id AND resource LIKE 'venue:%')""").fetchall():
+                state = STATE.validate_json(row["state"])
+                venue = state.decisions["venue"][-1].result
+                start = clock_minutes(state.decisions["schedule"][-1].result["start"])
+                venue_id = venue["id"] if isinstance(venue, dict) else PRIMARY_VENUE_ID
+                db.execute("INSERT INTO bookings VALUES (?,?,?,?)", (row["id"], "venue:" + venue_id, start, start + 90))
+            db.execute("""CREATE TABLE IF NOT EXISTS notifications (
+                id TEXT PRIMARY KEY, event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+                run_id TEXT NOT NULL, kind TEXT NOT NULL, message TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, read_at TEXT
+            )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS shared_resources (
+                owner TEXT NOT NULL, resource_id TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL,
+                PRIMARY KEY(owner,resource_id,kind)
+            )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS approved_actions (
+                event_id TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+                id TEXT NOT NULL, revision INTEGER NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL,
+                approved_at REAL, receipt TEXT, PRIMARY KEY(event_id,id)
+            )""")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS notify_queued AFTER INSERT ON runs
+                BEGIN INSERT OR IGNORE INTO notifications(id,event_id,run_id,kind,message)
+                VALUES(NEW.id||':pending',NEW.event_id,NEW.id,'pending','Planning or disruption queued'); END""")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS notify_terminal AFTER UPDATE OF status ON runs
+                WHEN NEW.status <> OLD.status AND NEW.status IN ('succeeded','failed','cancelled','superseded')
+                BEGIN INSERT OR IGNORE INTO notifications(id,event_id,run_id,kind,message)
+                VALUES(NEW.id||':'||NEW.status,NEW.event_id,NEW.id,NEW.status,
+                    CASE WHEN NEW.status='succeeded' THEN 'Plan published; approval pending'
+                         ELSE COALESCE(NEW.error,NEW.status) END); END""")
+            db.execute("""CREATE TRIGGER IF NOT EXISTS notify_approved AFTER UPDATE OF approved_at ON runs
+                WHEN OLD.approved_at IS NULL AND NEW.approved_at IS NOT NULL
+                BEGIN INSERT OR IGNORE INTO notifications(id,event_id,run_id,kind,message)
+                VALUES(NEW.id||':approved',NEW.event_id,NEW.id,'approved','Plan approved'); END""")
 
     @contextmanager
     def _transaction(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
@@ -135,17 +173,30 @@ class EventStore:
         db.execute("INSERT INTO runs (id, event_id, revision, status, trigger, source) VALUES (?, ?, ?, 'pending', ?, ?)",
                    (run_id, event_id, revision, trigger, source))
         db.execute("UPDATE events SET active_run = ? WHERE id = ?", (run_id, event_id))
+        if trigger.startswith("Stock update"):
+            state = STATE.validate_json(db.execute("SELECT state FROM events WHERE id=?", (event_id,)).fetchone()[0])
+            preferred = state.facts["preferred_gift"][-1].value
+            stock = state.facts[f"catalog/{preferred}"][-1].value["in_stock"]
+            volunteers = state.facts["volunteer_count"][-1].value
+            if stock < volunteers:
+                db.execute("INSERT OR IGNORE INTO notifications(id,event_id,run_id,kind,message) VALUES(?,?,?,?,?)",
+                           (run_id + ":shortage", event_id, run_id, "stock_shortage",
+                            f"Preferred gift stock: {stock} available for {volunteers} recipients"))
         return run_id
 
     def create_event(
         self, owner: str, name: str, attendees: int, volunteers: int, budget: int,
         *, recipients: list[dict[str, JsonValue]] | None = None,
-        goal: str | None = None, event_date: str | None = None,
+        goal: str | None = None, event_date: str | None = None, template: str = "festival",
     ) -> dict:
         event_id = uuid4().hex
         engine = build_event(volunteer_count=volunteers, budget_limit=budget, attendees=attendees,
                              recipients=recipients, goal=goal)
+        if template != "festival":
+            engine.record_fact("event_template", "event_metadata", template, "Organiser template selection")
         with self._transaction(write=True) as db:
+            if event_date is not None:
+                self._apply_shared_resources(db, owner, engine)
             db.execute("""INSERT INTO events (id, owner, name, attendees, revision, state, event_date)
                 VALUES (?, ?, ?, ?, 1, ?, ?)""",
                        (event_id, owner, name, attendees, STATE.dump_json(engine.checkpoint()), event_date))
@@ -176,6 +227,154 @@ class EventStore:
             run_id = row["active_run"] or self._enqueue(db, event_id, row["revision"], "Initial plan")
             return self._accepted(self._run(db, owner, run_id))
 
+    def notifications(self, owner: str, event_id: str) -> list[dict]:
+        with self._transaction() as db:
+            self._event(db, owner, event_id)
+            return [dict(row) for row in db.execute(
+                "SELECT notifications.*,runs.trigger FROM notifications JOIN runs ON runs.id=notifications.run_id "
+                "WHERE notifications.event_id=? ORDER BY notifications.rowid DESC", (event_id,))]
+
+    def read_notification(self, owner: str, event_id: str, notification_id: str) -> None:
+        with self._transaction(write=True) as db:
+            self._event(db, owner, event_id)
+            if not db.execute("UPDATE notifications SET read_at=COALESCE(read_at,CURRENT_TIMESTAMP) "
+                              "WHERE event_id=? AND id=?", (event_id, notification_id)).rowcount:
+                raise NotFound("Notification not found")
+
+    def actions(self, owner: str, event_id: str) -> list[dict]:
+        with self._transaction() as db:
+            self._event(db, owner, event_id)
+            return [{**dict(row), "payload": json.loads(row["payload"])} for row in db.execute(
+                "SELECT * FROM approved_actions WHERE event_id=? ORDER BY rowid DESC", (event_id,))]
+
+    def request_action(self, owner: str, event_id: str, action_id: str, revision: int, kind: str, message: str) -> dict:
+        if kind not in ("booking_request", "booking_cancellation", "notification"):
+            raise Conflict("Unknown action kind")
+        payload = json.dumps({"message": message}, sort_keys=True)
+        with self._transaction(write=True) as db:
+            event = self._event(db, owner, event_id)
+            prior = db.execute("SELECT * FROM approved_actions WHERE event_id=? AND id=?",
+                               (event_id, action_id)).fetchone()
+            if prior is not None:
+                if (prior["revision"], prior["kind"], prior["payload"]) != (revision, kind, payload):
+                    raise Conflict("Action ID belongs to a different request")
+                return {**dict(prior), "payload": json.loads(prior["payload"])}
+            if event["revision"] != revision or event["published_revision"] != revision:
+                raise Conflict("Use the current published revision")
+            db.execute("INSERT INTO approved_actions(event_id,id,revision,kind,payload) VALUES(?,?,?,?,?)",
+                       (event_id, action_id, revision, kind, payload))
+            return {"id": action_id, "revision": revision, "kind": kind, "payload": {"message": message}}
+
+    def approve_action(self, owner: str, event_id: str, action_id: str) -> None:
+        with self._transaction(write=True) as db:
+            event = self._event(db, owner, event_id)
+            row = db.execute("SELECT * FROM approved_actions WHERE event_id=? AND id=?",
+                             (event_id, action_id)).fetchone()
+            if row is None:
+                raise NotFound("Action not found")
+            if event["revision"] != row["revision"] or event["published_revision"] != row["revision"]:
+                raise Conflict("The requested action's plan is stale")
+            db.execute("UPDATE approved_actions SET approved_at=COALESCE(approved_at,?) WHERE event_id=? AND id=?",
+                       (self._clock(), event_id, action_id))
+
+    def deliver_action(self, owner: str, event_id: str, action_id: str, provider: ActionProvider | None = None) -> str:
+        # Serialize the revision check and dispatch. A retry uses the same provider idempotency key.
+        with self._transaction(write=True) as db:
+            event = self._event(db, owner, event_id)
+            row = db.execute("SELECT * FROM approved_actions WHERE event_id=? AND id=?",
+                             (event_id, action_id)).fetchone()
+            if row is None:
+                raise NotFound("Action not found")
+            if row["receipt"]:
+                return row["receipt"]
+            if row["approved_at"] is None or event["revision"] != row["revision"] or event["published_revision"] != row["revision"]:
+                raise Conflict("Action requires explicit approval of the current published revision")
+            receipt = (provider if provider is not None else LocalActions()).deliver(
+                key=f"{owner}/{event_id}/{action_id}", kind=row["kind"], payload=json.loads(row["payload"]))
+            db.execute("UPDATE approved_actions SET receipt=? WHERE event_id=? AND id=?",
+                       (receipt, event_id, action_id))
+            return receipt
+
+    def inventory(self, owner: str, event_id: str) -> dict:
+        event, engine = self.event_engine(owner, event_id)
+        state = engine.checkpoint()
+        terms = state.facts.get(PRIMARY_TERMS_FACT, ())
+        settings = terms[-1].value if terms else {}
+        primary = Venue(PRIMARY_VENUE_ID, state.facts["venue"][-1].value,
+                        state.facts["venue_capacity"][-1].value, settings.get("cost_inr", ORIGINAL_VENUE_COST),
+                        state.facts["venue_available"][-1].value, settings.get("opens_at", 0),
+                        settings.get("closes_at", 1440))
+        return {"revision": event["revision"], "supplies": state.facts[LOGISTICS_FACT][-1].value,
+                "venues": [asdict(primary), *state.facts[BACKUPS_FACT][-1].value]}
+
+    @staticmethod
+    def _record_resource(engine: Engine, resource: Supply | Venue, source: str) -> bool:
+        if isinstance(resource, Venue) and resource.id == PRIMARY_VENUE_ID:
+            revision = engine.checkpoint().revision
+            engine.record_fact("venue", "event", resource.name, source)
+            engine.record_fact("venue_capacity", "event", resource.capacity, source)
+            engine.record_fact("venue_available", "event", resource.available, source)
+            engine.record_fact(PRIMARY_TERMS_FACT, VENUE_OPTIONS_ENTITY,
+                               {"cost_inr": resource.cost_inr, "opens_at": resource.opens_at,
+                                "closes_at": resource.closes_at}, source)
+            return engine.checkpoint().revision != revision
+        key = LOGISTICS_FACT if isinstance(resource, Supply) else BACKUPS_FACT
+        history = engine.fact_history(key)
+        rows = [row for row in history[-1].value if row["id"] != resource.id]
+        rows.append(asdict(resource))
+        rows.sort(key=lambda row: row["id"])
+        if isinstance(resource, Supply):
+            record_inventory(engine, tuple(Supply(**row) for row in rows), source)
+        else:
+            record_backups(engine, tuple(Venue(**row) for row in rows), source)
+        return engine.fact_history(key)[-1].version != history[-1].version
+
+    @classmethod
+    def _apply_shared_resources(cls, db: sqlite3.Connection, owner: str, engine: Engine) -> None:
+        for row in db.execute("SELECT kind,payload FROM shared_resources WHERE owner=?", (owner,)):
+            item = json.loads(row["payload"])
+            resource = Venue(**item) if row["kind"] == "venue" else Supply(**item)
+            cls._record_resource(engine, resource, "Shared resource inventory")
+
+    def edit_resource(self, owner: str, event_id: str, *, update_id: str, expected_revision: int,
+                      source: str, resource: Supply | Venue, shared: bool = False, quantity: int = 1) -> dict:
+        if quantity < 1 or quantity > 20 or (quantity > 1 and
+                (isinstance(resource, Venue) or resource.kind == "catering")):
+            raise Conflict("Use one to twenty individual units for equipment")
+        if resource.id.startswith("venue:"):
+            raise Conflict("Resource IDs must not use the reserved venue prefix")
+        resources = (resource,) if quantity == 1 else tuple(
+            replace(resource, id=f"{resource.id}-{index}", name=f"{resource.name} #{index}")
+            for index in range(1, quantity + 1))
+        payload = json.dumps([expected_revision, source, asdict(resource), shared, quantity], sort_keys=True)
+
+        def record_all(engine: Engine) -> bool:
+            changes = [self._record_resource(engine, item, source) for item in resources]
+            return any(changes)
+
+        def edit(engine: Engine, event: sqlite3.Row) -> bool:
+            if expected_revision != event["revision"]:
+                raise Conflict("Resource inventory revision changed")
+            return record_all(engine) or shared
+
+        def propagate(db: sqlite3.Connection) -> None:
+            if not shared:
+                return
+            kind = "venue" if isinstance(resource, Venue) else "supply"
+            db.executemany("INSERT INTO shared_resources VALUES (?,?,?,?) ON CONFLICT(owner,resource_id,kind) "
+                           "DO UPDATE SET payload=excluded.payload",
+                           [(owner, item.id, kind, json.dumps(asdict(item), sort_keys=True)) for item in resources])
+            for row in db.execute("SELECT * FROM events WHERE owner=? AND event_date IS NOT NULL AND id<>?",
+                                  (owner, event_id)).fetchall():
+                engine = build_event(state=STATE.validate_json(row["state"]))
+                if record_all(engine):
+                    revision = row["revision"] + 1
+                    db.execute("UPDATE events SET revision=?,state=? WHERE id=?",
+                               (revision, STATE.dump_json(engine.checkpoint()), row["id"]))
+                    self._enqueue(db, row["id"], revision, "Shared resource inventory edit", source)
+
+        return self._accept_update(owner, event_id, update_id, payload, "Resource inventory edit", source, edit, propagate)
+
     @staticmethod
     def _accepted(row: sqlite3.Row) -> dict:
         return {"status": "accepted", "job_id": row["id"], "project_revision": row["revision"],
@@ -190,6 +389,36 @@ class EventStore:
             owner, event_id, update_id, payload, f"Stock update · {fact_id}", source,
             lambda engine, _: apply_stock(engine, fact_id, expected_version, new_value, source),
         )
+
+    def edit_gift_price(self, owner: str, event_id: str, *, update_id: str, fact_id: str,
+                        expected_version: int, unit_price: int, source: str) -> dict:
+        payload = json.dumps(["gift price", fact_id, expected_version, unit_price, source])
+        def edit(engine, event):
+            history = engine.fact_history(fact_id)
+            if not fact_id.startswith("catalog/") or not history:
+                raise NotFound("Catalog item not found")
+            old = history[-1]
+            if old.version != expected_version:
+                raise Conflict("Catalog fact version changed")
+            value = CatalogItem.model_validate({**old.value, "unit_price": unit_price}).model_dump()
+            return engine.record_fact(fact_id, old.entity, value, source).version != old.version
+        return self._accept_update(owner, event_id, update_id, payload, "Gift price edit", source, edit)
+
+    def edit_recipient(self, owner: str, event_id: str, *, update_id: str, expected_revision: int,
+                       recipient: Recipient, source: str) -> dict:
+        payload = json.dumps(["recipient edit", expected_revision, recipient.model_dump(), source], sort_keys=True)
+        def edit(engine, event):
+            if event["revision"] != expected_revision:
+                raise Conflict("Event revision changed")
+            prior = engine.fact_history("recipients")[-1]
+            if not any(item["id"] == recipient.id for item in prior.value):
+                raise NotFound("Recipient not found")
+            known = {key.removeprefix("catalog/") for key in engine.checkpoint().facts if key.startswith("catalog/")}
+            if not set(recipient.preferred_skus + recipient.excluded_skus) <= known:
+                raise Conflict("Preferences must reference known catalog SKUs")
+            roster = [recipient.model_dump() if item["id"] == recipient.id else item for item in prior.value]
+            return engine.record_fact("recipients", "event", roster, source).version != prior.version
+        return self._accept_update(owner, event_id, update_id, payload, "Recipient preferences edit", source, edit)
 
     def edit_slot(
         self, owner: str, event_id: str, *, update_id: str, activity: str, start: str, end: str,
@@ -266,12 +495,19 @@ class EventStore:
                 if not new_date and engine.fact_history(BOOKINGS_FACT):
                     # Without a date the event shares nothing, so drop the old date's reservations.
                     engine.record_fact(BOOKINGS_FACT, LOGISTICS_ENTITY, [], source)
+                    if engine.fact_history(VENUE_BOOKINGS_FACT):
+                        engine.record_fact(VENUE_BOOKINGS_FACT, VENUE_OPTIONS_ENTITY, [], source)
             return changed
 
         def move(db: sqlite3.Connection) -> None:
             if moved:
                 db.execute("UPDATE events SET event_date = ? WHERE id = ?", (new_date, event_id))
                 db.execute("DELETE FROM bookings WHERE event_id = ?", (event_id,))
+                if new_date:
+                    row = self._event(db, owner, event_id)
+                    engine = build_event(state=STATE.validate_json(row["state"]))
+                    self._apply_shared_resources(db, owner, engine)
+                    db.execute("UPDATE events SET state=? WHERE id=?", (STATE.dump_json(engine.checkpoint()), event_id))
 
         return self._accept_update(owner, event_id, update_id, payload, "Event details edit", source, edit,
                                    on_change=move)
@@ -517,8 +753,12 @@ class EventStore:
                                + json.dumps(reservations, sort_keys=True).encode()).hexdigest()
             if event["event_date"] is not None:
                 engine = build_event(state=state)
-                engine.record_fact(BOOKINGS_FACT, LOGISTICS_ENTITY, reservations,
+                engine.record_fact(BOOKINGS_FACT, LOGISTICS_ENTITY,
+                                   [item for item in reservations if not item["resource"].startswith("venue:")],
                                    "Published bookings in this workspace")
+                engine.record_fact(VENUE_BOOKINGS_FACT, VENUE_OPTIONS_ENTITY,
+                                   [item for item in reservations if item["resource"].startswith("venue:")],
+                                   "Published venue bookings in this workspace")
                 state = engine.checkpoint()
             staged = (STAGED_DECISIONS.validate_json(row["checkpoint"])
                       if row["checkpoint"] is not None and row["checkpoint_key"] == input_key else {})
@@ -553,6 +793,9 @@ class EventStore:
                     logistics = published_plan["schedule"]["logistics"]
                     bookings = [(item["id"], clock_minutes(item["start"]), clock_minutes(item["end"]))
                                 for item in [logistics["vendor"], *logistics["equipment"]]]
+                    start = clock_minutes(published_plan["schedule"]["start"])
+                    venue = published_plan["venue"]
+                    bookings.append(("venue:" + venue["id"], start, start + 90))
                     reserved = self._reservations(db, event)
                     if any(resource == row["resource"] and start < row["end"] and row["start"] < end
                            for resource, start, end in bookings for row in reserved):

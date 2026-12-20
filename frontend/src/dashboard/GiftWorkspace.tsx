@@ -43,6 +43,8 @@ function AllocationDiff({ eventId, before, after }: { eventId: string; before?: 
 export function GiftWorkspace({ eventId, data, mutate, busy, error }: WorkspaceProps) {
   const { gifts, history } = data;
   const [selected, setSelected] = useState('mug');
+  const [recipientId, setRecipientId] = useState('');
+  const recipient = gifts.recipients.find((item) => item.id === recipientId);
   const fact = gifts.catalog.find((item) => item.entity === selected);
   const successful = history.runs.filter((run) => run.status === 'succeeded');
   const pickup = gifts.pickup ?? gifts.fulfilment?.result.pickup;
@@ -91,6 +93,28 @@ export function GiftWorkspace({ eventId, data, mutate, busy, error }: WorkspaceP
             <td className={`${tableCell} whitespace-nowrap`}>{recipient.max_unit_price_inr === null ? 'No limit' : money(recipient.max_unit_price_inr)}</td>
           </tr>)}</tbody>
         </table></div>
+        <div className="mt-5 grid gap-4">
+          <Field label="Edit recipient"><select className="field" value={recipientId} onChange={(event) => setRecipientId(event.target.value)}>
+            <option value="">Choose a recipient</option>
+            {gifts.recipients.map((item) => <option key={item.id} value={item.id}>{item.id}</option>)}
+          </select></Field>
+          {recipient && <form key={`${recipient.id}/${data.plan.event.revision}`} className="grid gap-3" onSubmit={(event) => {
+            event.preventDefault();
+            const fields = new FormData(event.currentTarget);
+            const limit = String(fields.get('limit'));
+            const list = (name: string) => String(fields.get(name)).split(',').map((sku) => sku.trim()).filter(Boolean);
+            void mutate(() => post(`/events/${eventId}/recipients`, {
+              update_id: crypto.randomUUID(), expected_revision: data.plan.event.revision, source: 'Organiser recipient edit',
+              recipient: { id: recipient.id, preferred_skus: list('preferred'), excluded_skus: list('excluded'),
+                max_unit_price_inr: limit === '' ? null : Number(limit) },
+            }));
+          }}>
+            <Field label="Preferred SKUs (comma separated)"><input className="field" name="preferred" defaultValue={recipient.preferred_skus.join(', ')} /></Field>
+            <Field label="Excluded SKUs (comma separated)"><input className="field" name="excluded" defaultValue={recipient.excluded_skus.join(', ')} /></Field>
+            <Field label="Recipient price limit (INR)"><input className="field" type="number" min="0" name="limit" defaultValue={recipient.max_unit_price_inr ?? ''} /></Field>
+            <button className="btn-line" disabled={busy}>Save recipient preferences</button>
+          </form>}
+        </div>
       </Rule>
     </div>
 
@@ -105,6 +129,17 @@ export function GiftWorkspace({ eventId, data, mutate, busy, error }: WorkspaceP
             <Field label="New available quantity"><input className="field" name="stock" type="number" defaultValue={fact.value.in_stock} min="0" required /></Field>
             <Field label="Source"><input className="field" name="source" defaultValue="Vendor confirmation" required maxLength={200} /></Field>
             <div><button className="btn-solid" disabled={busy}>Submit update</button></div>
+          </form>}
+          {fact && <form key={`price-${fact.id}-${fact.version}`} className="grid gap-3 border-t border-rule pt-4" onSubmit={(event) => {
+            event.preventDefault();
+            const fields = new FormData(event.currentTarget);
+            void mutate(() => post(`/events/${eventId}/gift-prices`, {
+              update_id: crypto.randomUUID(), fact_id: fact.id, expected_version: fact.version,
+              unit_price: Number(fields.get('price')), source: 'Vendor price confirmation',
+            }));
+          }}>
+            <Field label="New gift unit price (INR)"><input className="field" name="price" type="number" min="0" defaultValue={fact.value.unit_price} required /></Field>
+            <button className="btn-line" disabled={busy}>Save gift price</button>
           </form>}
         </div>
       </Rule>

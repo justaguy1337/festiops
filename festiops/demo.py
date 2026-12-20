@@ -64,7 +64,7 @@ def guest_brief(context: Context) -> JsonValue:
 
 def event_tasks(allocation_facts: tuple[str, ...]) -> tuple[Task, ...]:
     return (
-        Task("venue", "select_venue", required_facts=("venue", "venue_available", "venue_capacity", "attendees"),
+        Task("venue", "select_venue", required_facts=("venue", "venue_available", "venue_capacity", "attendees", "start"),
              entities=(VENUE_OPTIONS_ENTITY,), allowed_agents=frozenset({"venue_planner"})),
         Task("schedule", "schedule", depends_on=("venue",), required_facts=("start", "recipients", "attendees"),
              entities=(LOGISTICS_ENTITY,), allowed_agents=frozenset({"schedule_planner"})),

@@ -201,9 +201,28 @@ export function LabWorkspace() {
       </p>}
     </Rule>}
 
+    {report && <Rule title="Local evidence checks">
+      <ul className="grid gap-2">
+        {report.evidence_checks.map((check) => <li key={check.scenario}>
+          <strong>{check.title} · {check.passed ? 'passed' : 'failed'}</strong><p>{check.detail}</p>
+        </li>)}
+      </ul>
+      <h3>Graph-filtered vs vector-only retrieval</h3>
+      <p>{report.retrieval_check.provider}: vector-only ranked {report.retrieval_check.vector_only_candidates} candidates;
+        graph filtering ranked {report.retrieval_check.graph_candidates}. Top matches:
+        {' '}{report.retrieval_check.vector_only_top} and {report.retrieval_check.graph_top} respectively.</p>
+    </Rule>}
+    {report && <Rule title="Master-plan scenario coverage">
+      <p>{report.master_plan_coverage.filter((item) => item.passed).length} of {report.master_plan_coverage.length} master-plan scenarios passed.</p>
+      <ul className="grid gap-2">
+        {report.controlled_checks.map((check) => <li key={check.scenario}>
+          {check.title} · {check.passed ? 'passed' : 'failed'}
+        </li>)}
+      </ul>
+    </Rule>}
     <Rule title="Pending">
       <ul className="m-0 grid list-none gap-2 p-0 text-stone">
-        <li>Vector-only baseline: not run</li>
+        <li>End-to-end live vector-only baseline: not run</li>
         <li>Token accounting: not measured</li>
       </ul>
     </Rule>

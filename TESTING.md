@@ -1,5 +1,7 @@
 # Testing
 
+Stretch coverage is in `tests/test_stretch.py` and `frontend/e2e/stretch.spec.ts`. It covers scoped memory and stale observation filtering, mocked cloud clients, standalone checkpoint persistence, resource edits, local notifications and document preview/acceptance. The SDK wheel can be installed separately and imported from a virtual environment. The cloud provider tests do not contact AWS.
+
 Use Python 3.11 or newer.
 
 ```powershell

@@ -1,5 +1,9 @@
 # Architecture
 
+## Optional SDK providers
+
+Engine topology lookup uses a GraphProvider, defaulting to NetworkX. Neptune supports an explicitly requested snapshot projection; remote topology must agree with the declared graph before it can influence context. SQLiteMemory and AgentCoreMemory are scoped observation stores; current_observations checks against versioned authoritative facts. WorkflowRepository supports independent, revision-checked SQLite checkpoint publication. FestiOps remains responsible for its transactional event, booking, run and approval state.
+
 ```mermaid
 flowchart LR
     Client[React operator dashboard] --> API[FastAPI]
@@ -74,5 +78,8 @@ Rows come from the selective strategy in `python -m festiops.evaluate` (saved in
 | Recipient needs a substitute | Gift allocation, Schedule, Fulfilment, Budget | Venue |
 | Mug stock increases to 25 | None | Venue, Gift allocation, Schedule, Fulfilment, Budget |
 | Unrelated evidence | None | Venue, Gift allocation, Schedule, Fulfilment, Budget |
+| Gift price increases | Gift allocation, Fulfilment, Budget | Venue, Schedule |
+| New suitable venue | Venue, Schedule, Budget | Gift allocation, Fulfilment |
+| Stock loss then venue cancellation | Venue, Schedule, Budget | Gift allocation, Fulfilment |
 
-A task reruns when a fact or upstream decision in its context contract changed. Otherwise its published decision is reused. When stock rises to 25, the allocation is revalidated against the new stock without a new decision version, so nothing downstream reruns. Six further scenarios have no feasible plan: no compatible gift, insufficient inventory, no venue that fits, overlapping equipment, an impossible budget and a missed pickup deadline. Each is rejected with a reason, and the last published plan stays in place. Full recomputation reaches the same outcome in all 14 scenarios.
+A task reruns when a fact or upstream decision in its context contract changed. Otherwise its published decision is reused. When stock rises to 25, the allocation is revalidated against the new stock without a new decision version, so nothing downstream reruns. Six further scenarios have no feasible plan: no compatible gift, insufficient inventory, no venue that fits, overlapping equipment, an impossible budget and a missed pickup deadline. Each is rejected with a reason, and the last published plan stays in place. Full recomputation reaches the same outcome in all 17 paired scenarios.

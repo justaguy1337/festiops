@@ -4,7 +4,7 @@ from dataclasses import asdict
 from datetime import date
 import os
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import JSONResponse
@@ -15,6 +15,9 @@ from .evaluate import evaluate
 from .giftchain import Recipient
 from .registry import registry, task_batches
 from .store import Conflict, EventStore, NotFound
+from .logistics import Supply
+from .venues import Venue
+from .documents import extract_document
 
 LOCAL_OWNER = "local-organiser"
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -32,6 +35,7 @@ class EventInput(BaseModel):
     recipients: list[Recipient] | None = Field(default=None, max_length=120)
     goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1400)] | None = None
     event_date: EventDate | None = None
+    template: Literal["festival", "conference", "workshop", "cultural"] = "festival"
 
     @model_validator(mode="after")
     def validate_size(self):
@@ -62,6 +66,21 @@ class StockUpdate(BaseModel):
         if self.fact_id != f"catalog/{self.entity_id}":
             raise ValueError("fact_id must identify the supplied catalog entity")
         return self
+
+
+class PriceEdit(BaseModel):
+    update_id: Name
+    fact_id: Name
+    expected_version: int = Field(ge=1)
+    unit_price: int = Field(ge=0)
+    source: Name
+
+
+class RecipientEdit(BaseModel):
+    update_id: Name
+    expected_revision: int = Field(ge=1)
+    recipient: Recipient
+    source: Name
 
 
 class VenueCancellation(BaseModel):
@@ -138,6 +157,46 @@ class PlanningEdit(BaseModel):
     attendees: int | None = Field(default=None, ge=1)
 
 
+class ResourceEdit(BaseModel):
+    update_id: Name
+    expected_revision: int = Field(ge=1)
+    source: Name
+    id: Name
+    name: Name
+    kind: Literal["venue", "catering", "projector", "table"]
+    cost_inr: int = Field(ge=0)
+    capacity: int = Field(ge=1)
+    available: bool = True
+    shared: bool = False
+    quantity: int = Field(default=1, ge=1, le=20)
+    opens_at: int = Field(default=960, ge=0, le=1440)
+    closes_at: int = Field(default=1320, ge=0, le=1440)
+
+    @model_validator(mode="after")
+    def validate_window(self):
+        if self.opens_at >= self.closes_at:
+            raise ValueError("Closing time must follow opening time")
+        return self
+
+
+class DocumentInput(BaseModel):
+    name: Name
+    content: str = Field(max_length=2_700_000)
+
+
+class DocumentAccept(DocumentInput):
+    expected_revision: int = Field(ge=1)
+    update_id: Name
+    observation: int = Field(ge=0)
+
+
+class ActionInput(BaseModel):
+    action_id: Name
+    revision: int = Field(ge=1)
+    kind: Literal["booking_request", "booking_cancellation", "notification"]
+    message: Name
+
+
 def database_path() -> Path:
     return Path(os.getenv("FESTIOPS_DB", ".festivia/events.sqlite3"))
 
@@ -172,7 +231,7 @@ def create_app(path: Path | None = None) -> FastAPI:
         recipients = None if body.recipients is None else [recipient.model_dump() for recipient in body.recipients]
         return store.create_event(
             LOCAL_OWNER, body.name, body.attendees, body.volunteer_count, body.budget_inr, recipients=recipients,
-            goal=body.goal, event_date=body.event_date,
+            goal=body.goal, event_date=body.event_date, template=body.template,
         )
 
     @app.get("/events")
@@ -182,6 +241,71 @@ def create_app(path: Path | None = None) -> FastAPI:
     @app.get("/events/{event_id}")
     def event_detail(event_id: str):
         return store.event(LOCAL_OWNER, event_id)
+
+    @app.get("/events/{event_id}/inventory")
+    def inventory(event_id: str):
+        return store.inventory(LOCAL_OWNER, event_id)
+
+    @app.post("/events/{event_id}/inventory", status_code=202)
+    def edit_inventory(event_id: str, body: ResourceEdit):
+        resource = (Venue(body.id, body.name, body.capacity, body.cost_inr, body.available, body.opens_at, body.closes_at)
+                    if body.kind == "venue" else Supply(body.id, body.name, body.kind, body.cost_inr,
+                    body.capacity, body.opens_at, body.closes_at, body.available))
+        return store.edit_resource(LOCAL_OWNER, event_id, update_id=body.update_id,
+                                   expected_revision=body.expected_revision, source=body.source, resource=resource,
+                                   shared=body.shared, quantity=body.quantity)
+
+    @app.get("/events/{event_id}/notifications")
+    def notifications(event_id: str):
+        return store.notifications(LOCAL_OWNER, event_id)
+
+    @app.get("/events/{event_id}/actions")
+    def actions(event_id: str):
+        return store.actions(LOCAL_OWNER, event_id)
+
+    @app.post("/events/{event_id}/actions")
+    def request_action(event_id: str, body: ActionInput):
+        return store.request_action(LOCAL_OWNER, event_id, **body.model_dump())
+
+    @app.post("/events/{event_id}/actions/{action_id}/approve", status_code=204)
+    def approve_action(event_id: str, action_id: str):
+        store.approve_action(LOCAL_OWNER, event_id, action_id)
+
+    @app.post("/events/{event_id}/actions/{action_id}/deliver")
+    def deliver_action(event_id: str, action_id: str):
+        return {"receipt": store.deliver_action(LOCAL_OWNER, event_id, action_id)}
+
+    @app.post("/events/{event_id}/notifications/{notification_id}/read", status_code=204)
+    def read_notification(event_id: str, notification_id: str):
+        store.read_notification(LOCAL_OWNER, event_id, notification_id)
+
+    @app.post("/events/{event_id}/documents/preview")
+    def preview_document(event_id: str, body: DocumentInput):
+        event, engine = store.event_engine(LOCAL_OWNER, event_id)
+        try:
+            result = extract_document(body.name, body.content)
+        except Exception as error:
+            raise HTTPException(422, "Unable to parse document: " + type(error).__name__) from error
+        for item in result["observations"]:
+            key = "budget_limit" if item["field"] == "budget_inr" else item["field"]
+            previous = engine.fact_history(key)[-1]
+            item["current"] = previous.value
+            item["conflict"] = item["value"] != previous.value
+        return {**result, "revision": event["revision"]}
+
+    @app.post("/events/{event_id}/documents/accept", status_code=202)
+    def accept_document(event_id: str, body: DocumentAccept):
+        store.event(LOCAL_OWNER, event_id)
+        try:
+            result = extract_document(body.name, body.content)
+            item = result["observations"][body.observation]
+        except Exception as error:
+            raise HTTPException(422, "Invalid document observation") from error
+        values = {"start": None, "budget_inr": None, "attendees": None}
+        values[item["field"]] = item["value"]
+        source = f"Document {result['sha256']} {result['name'][:100]} page {item['page'] or 'text'}"
+        return store.edit_event_inputs(LOCAL_OWNER, event_id, update_id=body.update_id,
+                                      expected_revision=body.expected_revision, source=source, **values)
 
     @app.patch("/events/{event_id}")
     def rename_event(event_id: str, body: EventRename):
@@ -235,6 +359,15 @@ def create_app(path: Path | None = None) -> FastAPI:
     @app.post("/events/{event_id}/updates", status_code=status.HTTP_202_ACCEPTED)
     def disruption(event_id: str, body: StockUpdate):
         return store.update_stock(LOCAL_OWNER, event_id, **body.model_dump(exclude={"entity_id"}))
+
+    @app.post("/events/{event_id}/gift-prices", status_code=202)
+    def edit_price(event_id: str, body: PriceEdit):
+        return store.edit_gift_price(LOCAL_OWNER, event_id, **body.model_dump())
+
+    @app.post("/events/{event_id}/recipients", status_code=202)
+    def edit_recipient(event_id: str, body: RecipientEdit):
+        return store.edit_recipient(LOCAL_OWNER, event_id, update_id=body.update_id,
+                                    expected_revision=body.expected_revision, recipient=body.recipient, source=body.source)
 
     @app.post("/events/{event_id}/venue-cancellations", status_code=status.HTTP_202_ACCEPTED)
     def venue_cancellation(event_id: str, body: VenueCancellation):

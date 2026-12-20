@@ -14,6 +14,7 @@ import networkx as nx
 from .models import (
     Agent, Context, ContextContract, Decision, EngineState, Fact, JsonValue, Plan, Relation, Run, Task,
 )
+from .providers import GraphProvider, NetworkXGraph
 
 
 class SnapshotConflict(RuntimeError):
@@ -44,6 +45,7 @@ class Engine:
         task_limit: int = 64,
         state: EngineState | None = None,
         max_workers: int = 1,
+        graph_provider: GraphProvider | None = None,
     ) -> None:
         tasks = tuple(tasks)
         if not 1 <= len(tasks) <= task_limit:
@@ -80,23 +82,14 @@ class Engine:
         self._order = tuple(task_id for batch in self._batches for task_id in batch)
 
         self._relations = tuple(relations)
-        graph = nx.MultiDiGraph()
-        for relation in self._relations:
-            graph.add_edge(relation.source, relation.target, key=relation.kind)
-        self._context_entities: dict[str, set[str]] = {}
-        for task in tasks:
-            reached = set(task.entities)
-            frontier = reached.copy()
-            for _ in range(task.hops):
-                frontier = {
-                    target
-                    for _, target, kind in graph.out_edges(frontier, keys=True)
-                    if kind in task.relation_kinds
-                } - reached
-                if not frontier:
-                    break
-                reached.update(frontier)
-            self._context_entities[task.id] = reached
+        authoritative_graph = NetworkXGraph(self._relations)
+        self._context_entities = {
+            task.id: authoritative_graph.reachable(task.entities, task.relation_kinds, task.hops) for task in tasks
+        }
+        if graph_provider is not None:
+            for task in tasks:
+                if graph_provider.reachable(task.entities, task.relation_kinds, task.hops) != self._context_entities[task.id]:
+                    raise ValueError("Graph provider does not match registered relationships")
 
         state = deepcopy(state) if state is not None else EngineState(0, {}, {})
         self._facts = {key: list(history) for key, history in state.facts.items()}

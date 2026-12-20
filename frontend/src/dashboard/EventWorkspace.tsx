@@ -4,6 +4,7 @@ import { label, money, post, remove } from '../api';
 import type { Booking, Budget, Logistics, Schedule, Venue } from '../api';
 import { Field, Rule } from './ui';
 import type { WorkspaceProps } from './useEventData';
+import { OperationsTools } from './OperationsTools';
 
 type SlotEdit = { activity: string; start: string; end: string; source: string };
 
@@ -18,11 +19,29 @@ export function CreateEvent({ busy, submit }: { busy: boolean; submit: (input: o
     const eventDate = data.get('event_date');
     submit({ name: data.get('name'), attendees: Number(data.get('attendees')),
       volunteer_count: Number(data.get('volunteers')), budget_inr: Number(data.get('budget')),
+      template: data.get('template'),
       ...(goal ? { goal } : {}), ...(eventDate ? { event_date: eventDate } : {}) });
   }
   return <form className="grid max-w-[44rem] gap-5" onSubmit={create}>
     <h2 className="caps-head m-0 text-lg font-medium">Create an event</h2>
     <Field label="Event name"><input className="field" name="name" defaultValue="Christmas celebration" required maxLength={200} /></Field>
+    <Field label="Event template"><select className="field" name="template" onChange={(event) => {
+      const presets: Record<string, [string, number, number, number]> = {
+        festival: ['College festival', 120, 20, 50000], conference: ['Campus conference', 100, 12, 50000],
+        workshop: ['Campus workshop', 40, 6, 45000], cultural: ['Cultural celebration', 120, 18, 50000],
+      };
+      const fields = event.currentTarget.form?.elements;
+      if (fields) {
+        const values = presets[event.target.value];
+        ['name', 'attendees', 'volunteers', 'budget'].forEach((key, index) => {
+          const field = fields.namedItem(key);
+          if (field instanceof HTMLInputElement) field.value = String(values[index]);
+        });
+      }
+    }}>
+      <option value="festival">College festival</option><option value="conference">Conference</option>
+      <option value="workshop">Workshop</option><option value="cultural">Cultural event</option>
+    </select></Field>
     <div className="grid gap-5 sm:grid-cols-3">
       <Field label="Attendees"><input className="field" name="attendees" type="number" min="1" defaultValue="120" required /></Field>
       <Field label="Volunteers"><input className="field" name="volunteers" type="number" min="0" max="120" defaultValue="20" required /></Field>
@@ -33,7 +52,7 @@ export function CreateEvent({ busy, submit }: { busy: boolean; submit: (input: o
     </Field>
     <details className="border border-rule px-4 py-3">
       <summary className="caps min-h-6 cursor-pointer text-[13px] font-semibold text-stone">Natural-language planning</summary>
-      <div className="mt-4"><Field label="Goal (requires a Bedrock worker)">
+      <div className="mt-4"><Field label="Goal (local deterministic planner)" hint="Example: Plan a Christmas celebration for 120 attendees and draft a guest brief. Confirm any counts and budget in the fields above.">
         <textarea className="field" name="goal" maxLength={1400} rows={3} />
       </Field></div>
     </details>
@@ -252,6 +271,7 @@ export function EventWorkspace({ eventId, data, mutate, busy, error }: Workspace
         </ul> : <p className="m-0 text-stone">No runs yet.</p>}
       </Rule>
 
+      <OperationsTools eventId={eventId} data={data} mutate={mutate} busy={busy} error={error} />
       <DeleteEvent name={plan.event.name} running={running} busy={busy}
         onDelete={() => void mutate(() => remove(path))} />
     </aside>

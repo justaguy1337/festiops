@@ -17,6 +17,7 @@ from .demo import REQUIRED_TASKS, build_event, connect_bedrock, event_tasks
 from .giftchain import SemanticAllocator
 from .store import EventStore, Lease
 from .venues import PlanConstraintError
+from .local_planner import local_workflow
 
 logger = logging.getLogger(__name__)
 Planner = Callable[[str, JsonValue, type[WorkflowDraft]], WorkflowDraft]
@@ -32,7 +33,7 @@ def plan_goal(state: EngineState, planner: Planner | None) -> EngineState:
     if state.workflow is not None or state.decisions or "organiser_goal" not in state.facts:
         return state
     if planner is None:
-        raise ValueError("A Bedrock worker is required to interpret a natural-language goal")
+        return replace(state, workflow=local_workflow(state))
     goal = state.facts["organiser_goal"][-1].value
     templates = event_tasks(())
     draft = planner(

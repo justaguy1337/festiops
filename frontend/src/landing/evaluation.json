@@ -17,7 +17,7 @@
       },
       "selective": {
         "published": true,
-        "elapsed_ms": 6.558,
+        "elapsed_ms": 6.963,
         "executed": 3,
         "preserved": 2,
         "revalidated": 0,
@@ -34,7 +34,7 @@
       },
       "full_recompute": {
         "published": true,
-        "elapsed_ms": 6.408,
+        "elapsed_ms": 6.338,
         "executed": 5,
         "preserved": 0,
         "revalidated": 0,
@@ -64,7 +64,7 @@
       },
       "selective": {
         "published": true,
-        "elapsed_ms": 1.598,
+        "elapsed_ms": 1.53,
         "executed": 3,
         "preserved": 2,
         "revalidated": 0,
@@ -81,7 +81,7 @@
       },
       "full_recompute": {
         "published": true,
-        "elapsed_ms": 4.935,
+        "elapsed_ms": 5.072,
         "executed": 5,
         "preserved": 0,
         "revalidated": 0,
@@ -112,7 +112,7 @@
       },
       "selective": {
         "published": true,
-        "elapsed_ms": 5.674,
+        "elapsed_ms": 17.932,
         "executed": 4,
         "preserved": 1,
         "revalidated": 0,
@@ -129,7 +129,7 @@
       },
       "full_recompute": {
         "published": true,
-        "elapsed_ms": 17.784,
+        "elapsed_ms": 4.772,
         "executed": 5,
         "preserved": 0,
         "revalidated": 0,
@@ -158,7 +158,7 @@
       },
       "selective": {
         "published": true,
-        "elapsed_ms": 1.514,
+        "elapsed_ms": 1.365,
         "executed": 2,
         "preserved": 3,
         "revalidated": 0,
@@ -175,7 +175,7 @@
       },
       "full_recompute": {
         "published": true,
-        "elapsed_ms": 5.057,
+        "elapsed_ms": 5.295,
         "executed": 5,
         "preserved": 0,
         "revalidated": 0,
@@ -204,7 +204,7 @@
       },
       "selective": {
         "published": true,
-        "elapsed_ms": 1.476,
+        "elapsed_ms": 1.411,
         "executed": 2,
         "preserved": 3,
         "revalidated": 0,
@@ -221,7 +221,7 @@
       },
       "full_recompute": {
         "published": true,
-        "elapsed_ms": 5.085,
+        "elapsed_ms": 5.264,
         "executed": 5,
         "preserved": 0,
         "revalidated": 0,
@@ -243,7 +243,7 @@
       "impact": null,
       "selective": {
         "published": true,
-        "elapsed_ms": 6.028,
+        "elapsed_ms": 6.024,
         "executed": 4,
         "preserved": 1,
         "revalidated": 0,
@@ -260,7 +260,7 @@
       },
       "full_recompute": {
         "published": true,
-        "elapsed_ms": 4.976,
+        "elapsed_ms": 5.136,
         "executed": 5,
         "preserved": 0,
         "revalidated": 0,
@@ -282,13 +282,13 @@
       "impact": null,
       "selective": {
         "published": false,
-        "elapsed_ms": 3.254,
+        "elapsed_ms": 3.319,
         "failure_reason": "No compatible assignment covers all recipients. Check stock, recipient exclusions and price limits.",
         "prior_plan_preserved": true
       },
       "full_recompute": {
         "published": false,
-        "elapsed_ms": 2.786,
+        "elapsed_ms": 3.061,
         "failure_reason": "No compatible assignment covers all recipients. Check stock, recipient exclusions and price limits.",
         "prior_plan_preserved": false
       }
@@ -300,13 +300,13 @@
       "impact": null,
       "selective": {
         "published": false,
-        "elapsed_ms": 0.849,
+        "elapsed_ms": 0.857,
         "failure_reason": "No available venue can fit 120 attendees. Seminar room seats 90.",
         "prior_plan_preserved": true
       },
       "full_recompute": {
         "published": false,
-        "elapsed_ms": 0.472,
+        "elapsed_ms": 0.488,
         "failure_reason": "No available venue can fit 120 attendees. Seminar room seats 90.",
         "prior_plan_preserved": false
       }
@@ -318,14 +318,14 @@
       "impact": null,
       "selective": {
         "published": false,
-        "elapsed_ms": 1.296,
-        "failure_reason": "Equipment conflict: available resources cannot cover overlapping slots. Check-in display (17:45–18:15), Stage presentation (18:00–18:45).",
+        "elapsed_ms": 1.228,
+        "failure_reason": "Equipment conflict: available resources cannot cover overlapping slots. Check-in display (17:45\u201318:15), Stage presentation (18:00\u201318:45).",
         "prior_plan_preserved": true
       },
       "full_recompute": {
         "published": false,
-        "elapsed_ms": 3.386,
-        "failure_reason": "Equipment conflict: available resources cannot cover overlapping slots. Check-in display (17:45–18:15), Stage presentation (18:00–18:45).",
+        "elapsed_ms": 3.621,
+        "failure_reason": "Equipment conflict: available resources cannot cover overlapping slots. Check-in display (17:45\u201318:15), Stage presentation (18:00\u201318:45).",
         "prior_plan_preserved": false
       }
     },
@@ -336,7 +336,7 @@
       "impact": null,
       "selective": {
         "published": true,
-        "elapsed_ms": 0.95,
+        "elapsed_ms": 0.96,
         "executed": 0,
         "preserved": 5,
         "revalidated": 1,
@@ -354,7 +354,7 @@
       },
       "full_recompute": {
         "published": true,
-        "elapsed_ms": 5.276,
+        "elapsed_ms": 5.308,
         "executed": 5,
         "preserved": 0,
         "revalidated": 0,
@@ -376,7 +376,7 @@
       "impact": null,
       "selective": {
         "published": true,
-        "elapsed_ms": 0.635,
+        "elapsed_ms": 0.677,
         "executed": 0,
         "preserved": 5,
         "revalidated": 0,
@@ -392,7 +392,7 @@
       },
       "full_recompute": {
         "published": true,
-        "elapsed_ms": 6.033,
+        "elapsed_ms": 5.001,
         "executed": 5,
         "preserved": 0,
         "revalidated": 0,
@@ -414,13 +414,13 @@
       "impact": null,
       "selective": {
         "published": false,
-        "elapsed_ms": 3.664,
+        "elapsed_ms": 3.25,
         "failure_reason": "No compatible assignment covers all recipients. Check stock, recipient exclusions and price limits.",
         "prior_plan_preserved": true
       },
       "full_recompute": {
         "published": false,
-        "elapsed_ms": 3.436,
+        "elapsed_ms": 2.786,
         "failure_reason": "No compatible assignment covers all recipients. Check stock, recipient exclusions and price limits.",
         "prior_plan_preserved": false
       }
@@ -432,13 +432,13 @@
       "impact": null,
       "selective": {
         "published": false,
-        "elapsed_ms": 0.906,
+        "elapsed_ms": 0.821,
         "failure_reason": "Event exceeds budget by INR 3000",
         "prior_plan_preserved": true
       },
       "full_recompute": {
         "published": false,
-        "elapsed_ms": 6.052,
+        "elapsed_ms": 5.07,
         "failure_reason": "Event exceeds budget by INR 3000",
         "prior_plan_preserved": false
       }
@@ -450,15 +450,132 @@
       "impact": null,
       "selective": {
         "published": false,
-        "elapsed_ms": 1.712,
+        "elapsed_ms": 1.642,
         "failure_reason": "No compatible assignment covers all recipients by the pickup deadline. Check stock, recipient exclusions and price limits.",
         "prior_plan_preserved": true
       },
       "full_recompute": {
         "published": false,
-        "elapsed_ms": 1.158,
+        "elapsed_ms": 1.016,
         "failure_reason": "No compatible assignment covers all recipients by the pickup deadline. Check stock, recipient exclusions and price limits.",
         "prior_plan_preserved": false
+      }
+    },
+    {
+      "scenario": "gift_price_increase",
+      "title": "Gift price increases",
+      "equivalent": true,
+      "impact": null,
+      "selective": {
+        "published": true,
+        "elapsed_ms": 5.412,
+        "executed": 3,
+        "preserved": 2,
+        "revalidated": 0,
+        "executed_tasks": [
+          "allocation",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [
+          "venue",
+          "schedule"
+        ],
+        "revalidated_tasks": []
+      },
+      "full_recompute": {
+        "published": true,
+        "elapsed_ms": 5.425,
+        "executed": 5,
+        "preserved": 0,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [],
+        "revalidated_tasks": []
+      }
+    },
+    {
+      "scenario": "new_suitable_venue",
+      "title": "New suitable venue",
+      "equivalent": true,
+      "impact": null,
+      "selective": {
+        "published": true,
+        "elapsed_ms": 1.665,
+        "executed": 3,
+        "preserved": 2,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "schedule",
+          "budget"
+        ],
+        "preserved_tasks": [
+          "allocation",
+          "fulfilment"
+        ],
+        "revalidated_tasks": []
+      },
+      "full_recompute": {
+        "published": true,
+        "elapsed_ms": 4.996,
+        "executed": 5,
+        "preserved": 0,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [],
+        "revalidated_tasks": []
+      }
+    },
+    {
+      "scenario": "successive_disruptions",
+      "title": "Stock loss then venue cancellation",
+      "equivalent": true,
+      "impact": null,
+      "selective": {
+        "published": true,
+        "elapsed_ms": 1.605,
+        "executed": 3,
+        "preserved": 2,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "schedule",
+          "budget"
+        ],
+        "preserved_tasks": [
+          "allocation",
+          "fulfilment"
+        ],
+        "revalidated_tasks": []
+      },
+      "full_recompute": {
+        "published": true,
+        "elapsed_ms": 6.842,
+        "executed": 5,
+        "preserved": 0,
+        "revalidated": 0,
+        "executed_tasks": [
+          "venue",
+          "allocation",
+          "schedule",
+          "fulfilment",
+          "budget"
+        ],
+        "preserved_tasks": [],
+        "revalidated_tasks": []
       }
     }
   ],
@@ -474,6 +591,169 @@
       "title": "Cancelled worker publication",
       "passed": true,
       "detail": "Cancelled worker could not publish."
+    }
+  ],
+  "evidence_checks": [
+    {
+      "scenario": "memory_stale_isolation",
+      "title": "Stale memory and event isolation",
+      "passed": true,
+      "detail": "Earlier observations excluded; other scope empty."
+    },
+    {
+      "scenario": "document_conflict_preview",
+      "title": "Document conflict preview",
+      "passed": true,
+      "detail": "Extraction produced a conflicting candidate without modifying the current fact."
+    },
+    {
+      "scenario": "shared_inventory_edit",
+      "title": "Shared equipment inventory edit",
+      "passed": true,
+      "detail": "Two distinct equipment IDs propagated to both dated events."
+    }
+  ],
+  "retrieval_check": {
+    "provider": "deterministic term-count vectors",
+    "query": "daily wellness journal students",
+    "vector_only_candidates": 4,
+    "graph_candidates": 3,
+    "vector_only_top": "catalog/journal",
+    "graph_top": "catalog/bottle",
+    "unauthorised_vector_candidates": [
+      "catalog/journal"
+    ]
+  },
+  "controlled_checks": [
+    {
+      "scenario": "agent_timeout",
+      "title": "Agent timeout",
+      "passed": true,
+      "detail": "Expected safety behavior observed."
+    },
+    {
+      "scenario": "invalid_output",
+      "title": "Invalid structured agent output",
+      "passed": true,
+      "detail": "Expected safety behavior observed."
+    },
+    {
+      "scenario": "missing_dependency",
+      "title": "Missing dependency data",
+      "passed": true,
+      "detail": "Expected safety behavior observed."
+    },
+    {
+      "scenario": "stale_commit",
+      "title": "Fact changes during execution",
+      "passed": true,
+      "detail": "Expected safety behavior observed."
+    },
+    {
+      "scenario": "duplicate_delivery",
+      "title": "Duplicate delivery",
+      "passed": true,
+      "detail": "Expected safety behavior observed."
+    },
+    {
+      "scenario": "contradictory_vendor",
+      "title": "Contradictory vendor update",
+      "passed": true,
+      "detail": "Expected safety behavior observed."
+    },
+    {
+      "scenario": "concurrent_fact_update",
+      "title": "Competing update to same fact version",
+      "passed": true,
+      "detail": "Expected safety behavior observed."
+    },
+    {
+      "scenario": "malicious_document",
+      "title": "Malicious instructions in a document",
+      "passed": true,
+      "detail": "Expected safety behavior observed."
+    }
+  ],
+  "master_plan_coverage": [
+    {
+      "scenario": "stock_shortfall",
+      "passed": true
+    },
+    {
+      "scenario": "harmless_stock_increase",
+      "passed": true
+    },
+    {
+      "scenario": "gift_price_increase",
+      "passed": true
+    },
+    {
+      "scenario": "venue_cancellation",
+      "passed": true
+    },
+    {
+      "scenario": "volunteer_cancellation",
+      "passed": true
+    },
+    {
+      "scenario": "caterer_unavailable",
+      "passed": true
+    },
+    {
+      "scenario": "new_suitable_venue",
+      "passed": true
+    },
+    {
+      "scenario": "contradictory_vendor",
+      "passed": true
+    },
+    {
+      "scenario": "agent_timeout",
+      "passed": true
+    },
+    {
+      "scenario": "invalid_output",
+      "passed": true
+    },
+    {
+      "scenario": "missing_dependency",
+      "passed": true
+    },
+    {
+      "scenario": "duplicate_delivery",
+      "passed": true
+    },
+    {
+      "scenario": "stale_commit",
+      "passed": true
+    },
+    {
+      "scenario": "impossible_budget",
+      "passed": true
+    },
+    {
+      "scenario": "insufficient_inventory",
+      "passed": true
+    },
+    {
+      "scenario": "infeasible_matching",
+      "passed": true
+    },
+    {
+      "scenario": "overlapping_equipment_conflict",
+      "passed": true
+    },
+    {
+      "scenario": "concurrent_fact_update",
+      "passed": true
+    },
+    {
+      "scenario": "malicious_document",
+      "passed": true
+    },
+    {
+      "scenario": "successive_disruptions",
+      "passed": true
     }
   ]
 }

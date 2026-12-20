@@ -1,5 +1,9 @@
 # FestiOps, GiftChain and SYNAPSE
 
+Deadline priorities implemented: local goal planning, existing gift price/recipient editing, master-plan scenario coverage and submission walkthrough. Deferred beyond the submission pass: arbitrary scheduling and activities, full catalog/profile creation and import, broader context contracts and memory synchronization, full local vector-only workflow recomputation, and live AWS/model integration. See [SUBMISSION.md](SUBMISSION.md).
+
+Stretch progress: the SDK has optional Neptune and AgentCore Memory adapters, persistent local memory and a checkpoint repository. FestiOps exposes resource editing, including an owner-wide dated-event pool and individually bookable equipment units, notifications, templates and document review. A local action queue requires explicit current-revision approval and passes a stable idempotency key to an injected transport. Remaining stretch work includes live adapter verification and automatic synchronization, vendor-specific external API configuration, automated external dispatch and model-based evaluation.
+
 FestiOps plans events and recovers from disruptions across venues, staffing, schedules and budgets. GiftChain handles recipient preferences, catalog search, gift allocation and fulfilment. Both register workflows and agents with SYNAPSE, which owns task execution, context retrieval, dependency tracking and decision history.
 
 ## Work in priority order
@@ -7,7 +11,7 @@ FestiOps plans events and recovers from disruptions across venues, staffing, sch
 1. **P0 durable vertical slice — verified locally.** The CLI and FastAPI/SQLite worker share the same workflow. Integration tests cover persistent facts, idempotent input, conditional publication and worker fencing.
 2. **P0 planning and verification — deterministic local layer.** Gift selection jointly considers stock, pickup and recipient compatibility. The local worker has deadlines, job cancellation and conditional checkpoint reuse. The hosted worker and live model workflow still need end-to-end verification.
 3. **P0 AWS execution — worker verified offline.** DynamoDB and the stream-driven Lambda worker preserve conditional publication and update deduplication. Verify Bedrock and the hosted event mapping on an authorized account, then connect the hosted API, authentication and evidence storage.
-4. **P1 product and evidence — local complete.** The `/demo` dashboard is rebuilt on the landing page's design system as five workspaces (Event, GiftChain, Graph, SYNAPSE, Evaluation Lab). It shows disruption recovery, recipients and pickup, the task and agent registry, batch timelines, historical facts and contracts, published plan diffs, 14 deterministic baseline comparisons and report export. The full live/vector benchmark, model usage measurement and deployment remain open. See [evaluation results](EVALUATION.md).
+4. **P1 product and evidence — local submission slice verified.** The `/demo` dashboard has five workspaces (Event, GiftChain, Graph, SYNAPSE, Evaluation Lab). It shows disruption recovery, recipients and pickup, the task and agent registry, batch timelines, historical facts and contracts, published plan diffs, 17 deterministic paired comparisons, 20 controlled master-plan scenarios and report export. The full live/vector benchmark, model usage measurement and deployment remain open. See [evaluation results](EVALUATION.md).
 
 [Project status](PROJECT_STATUS.md) records verified behavior and gaps. The diagram describes the target deployment.
 

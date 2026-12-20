@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "festivia"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["networkx>=3,<4", "pydantic>=2,<3", "fastapi>=0.115,<1", "uvicorn>=0.30,<1"]
+dependencies = ["networkx>=3,<4", "pydantic>=2,<3", "fastapi>=0.115,<1", "uvicorn>=0.30,<1", "pypdf>=5,<7"]
 
 [project.optional-dependencies]
 bedrock = ["boto3>=1.40,<2", "strands-agents>=1.20,<2"]

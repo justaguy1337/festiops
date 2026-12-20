@@ -1,5 +1,15 @@
 # DynamoDB and Lambda worker
 
+## Optional graph and memory providers
+
+`synapse.providers.NeptuneGraph.connect(endpoint, scope, snapshot, relations)` uses an explicitly supplied Neptune Data endpoint. Use a separate owner/event scope and immutable snapshot identifier, call `project(state, tasks)` with the authoritative engine checkpoint, then use the graph provider in an Engine. Projection queries use bound parameters and traversal is checked against registered relations. Stored fact history and direct downstream tasks can be accessed explicitly. The default engine continues to use NetworkX.
+
+`synapse.providers.AgentCoreMemory.connect(memory_id)` uses the configured boto3 identity and a pre-existing AgentCore memory. It writes exact observations under a hashed scope, with extraction disabled; reads use actor/session scoping and pagination. Use `current_observations` to compare returned observations with the authoritative engine state. The persistent local alternative is `SQLiteMemory(path)`. These optional adapters have mocked-client tests; credentials, IAM configuration, Neptune networking, provisioning and live tests are pending. The local worker does not automatically synchronize cloud projections or memory.
+
+Official APIs: [Neptune openCypher](https://docs.aws.amazon.com/neptune/latest/userguide/opencypher-parameterized-queries.html), [AgentCore create event](https://docs.aws.amazon.com/bedrock-agentcore/latest/APIReference/API_CreateEvent.html), [AgentCore list events](https://docs.aws.amazon.com/bedrock-agentcore/latest/APIReference/API_ListEvents.html).
+
+An external vendor or notification transport can implement `ActionProvider.deliver` or be supplied to `ConfiguredActionProvider`. The explicitly approved action must be delivered through `EventStore.deliver_action`, which checks current revision and approval and passes a stable idempotency key. The transport must enforce its own timeout, credential handling, remote schema and idempotency. Local HTTP routes always use simulated delivery; no external API endpoints are configured.
+
 The [SAM template](infrastructure/template.yaml) defines the DynamoDB table, stream-triggered Lambda, execution role and an SQS destination for discarded stream records. AWS resource creation and hosted verification remain pending. The FastAPI dashboard uses SQLite. The DynamoDB store exposes Python methods for trusted event producers, including `create_event`, `start_plan`, `update_stock`, `run` and `retry`.
 
 ## Verify without creating AWS resources

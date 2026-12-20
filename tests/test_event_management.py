@@ -73,13 +73,13 @@ class EventManagementTests(unittest.TestCase):
 
     def test_event_date_change_reruns_schedule_and_releases_old_bookings(self):
         event = self.planned(event_date="2031-03-01")
-        self.assertEqual(self.bookings(event), 4)
+        self.assertEqual(self.bookings(event), 5)
         self.assertEqual(self.detail_edit(event, "move", event_date="2031-03-08").status_code, 202)
         self.assertEqual(self.bookings(event), 0)
         self.work()
         detail = self.api.get(f"/events/{event}").json()
         self.assertEqual((detail["event_date"], detail["published_revision"]), ("2031-03-08", 2))
-        self.assertEqual(self.bookings(event), 4)
+        self.assertEqual(self.bookings(event), 5)
 
         self.assertEqual(self.detail_edit(event, "clear", event_date=None).status_code, 202)
         self.work()

@@ -1,5 +1,19 @@
 # Project status
 
+## Deadline submission pass
+
+Added deterministic natural-language workflow selection, versioned recipient preference and gift price edits, and 20-scenario master-plan coverage through 17 paired comparisons and eight additional controlled safety checks. The judge walkthrough is in [SUBMISSION.md](SUBMISSION.md). The broader natural-language parser, arbitrary activity scheduling, configurable new gift catalog items and comprehensive model evaluation remain deferred.
+
+Verification: 59 Python tests passed, 53 Chrome tests passed, the frontend production build and deterministic demo/evaluation/scale commands passed. All 20 controlled master-plan scenarios passed and all 17 paired comparisons agreed. Eight of eight concurrent plans and repairs published successfully. The 16 temporary browser-test ports were checked after shutdown; no listeners remained.
+
+## Stretch implementation
+
+Implemented a graph-provider seam, optional Neptune snapshot projection and AgentCore observation adapter, SQLite memory filtering by authoritative fact versions, standalone SDK packaging and conditional checkpoint persistence. Local dashboards now support template presets, venue/vendor/equipment edits with optional owner-wide propagation to dated events, individually bookable equipment units, persistent job notifications, and explicit document observation acceptance with digest and page provenance. The evaluation adds scoped memory/document checks and a term-vector retrieval comparison. An approval-bound action queue offers simulated delivery and a transport interface with stable idempotency keys. External adapters have not been invoked. Vendor-specific API configuration, automatic cloud synchronization and full model benchmarks remain pending.
+
+Venue reservations now participate in the same dated-event booking transaction, using the fixture's 90-minute window. Existing dated publications with recorded logistics bookings have their venue reservations migrated. New notifications begin at migration; historical run records remain accessible through SYNAPSE.
+
+Local verification: 56 Python tests passed (including offline AWS tests), deterministic demo and evaluation passed, frontend build passed, all 52 Chrome tests passed in the full regression run. A separate concurrent measurement published eight initial plans and eight repairs. The independently built SDK wheel was installed into a separate virtual environment and ran the shipment example successfully.
+
 Updated December 20, 2026. [Master plan](FESTIOPS_MASTER_PLAN.md) defines the target and [roadmap](ROADMAP.md) orders the remaining work.
 
 ## Baseline audit
